@@ -1,0 +1,5 @@
+last_ip.txt
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
