@@ -12,56 +12,83 @@ if (-not $isAdmin) {
     exit
 }
 
-$targets = @(
-    'Voicemeeter AUX Input',
-    'Voicemeeter In 1',
-    'Voicemeeter In 2',
-    'Voicemeeter In 3',
-    'Voicemeeter In 4',
-    'Voicemeeter In 5',
-    'Voicemeeter VAIO3 Input'
-)
-
 Write-Host ''
 Write-Host '  RESONIX' -NoNewline -ForegroundColor Cyan
 if ($Restore) {
-    Write-Host '  pulihkan output' -ForegroundColor DarkGray
+    Write-Host '  pulihkan output & input' -ForegroundColor DarkGray
 } else {
-    Write-Host '  rapikan output' -ForegroundColor DarkGray
+    Write-Host '  rapikan output & input' -ForegroundColor DarkGray
 }
 Write-Host ''
 
-$renderPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render'
-$count = 0
-Get-ChildItem $renderPath | ForEach-Object {
-    $propsPath = Join-Path $_.PSPath 'Properties'
-    if (-not (Test-Path $propsPath)) { return }
-    $p = Get-ItemProperty $propsPath -ErrorAction SilentlyContinue
-    $name = $p.'{a45c254e-df1c-4efd-8020-67d146a850e0},2'
-    $drv  = $p.'{b3f8fa53-0004-438e-9003-51a46e139bfc},6'
+# Simpan hanya 1 jalur utama Output (out1) & 1 jalur utama Input (in1).
+# Jalur tambahan out2..out8 dan in2..in8 dinonaktifkan (aman dipulihkan lewat -Restore).
+$groups = @(
+    @{
+        Flow     = 'Render'
+        Prefix   = '{0.0.0.00000000}'
+        Label    = 'Output'
+        PinRegex = 'vbvoicemeetervaio2023_out([2-8])_'
+        KeepNote = 'out1 (Voicemeeter Input)'
+    },
+    @{
+        Flow     = 'Capture'
+        Prefix   = '{0.0.1.00000000}'
+        Label    = 'Input'
+        PinRegex = 'vbvoicemeetervaio2023_in([2-8])_'
+        KeepNote = 'in1 (Voicemeeter Out 1)'
+    }
+)
 
-    if ($drv -eq 'VB-Audio Voicemeeter VAIO' -and $targets -contains $name -and $name -ne 'Voicemeeter Input') {
-        $instanceId = "SWD\MMDEVAPI\{0.0.0.00000000}.$($_.PSChildName)"
+$totalChanged = 0
+
+foreach ($grp in $groups) {
+    Write-Host "  $($grp.Label)  " -NoNewline -ForegroundColor White
+    Write-Host "(sisakan $($grp.KeepNote))" -ForegroundColor DarkGray
+
+    $basePath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\$($grp.Flow)"
+    $items = Get-ChildItem $basePath -ErrorAction SilentlyContinue | ForEach-Object {
+        $pPath = Join-Path $_.PSPath 'Properties'
+        if (-not (Test-Path $pPath)) { return }
+        $p = Get-ItemProperty $pPath -ErrorAction SilentlyContinue
+        $drv = $p.'{b3f8fa53-0004-438e-9003-51a46e139bfc},6'
+        $pin = "$($p.'{233164c8-1b2c-4c7d-bc68-b671687a2567},1')"
+        if ($drv -eq 'VB-Audio Voicemeeter VAIO' -and $pin -match $grp.PinRegex) {
+            [PSCustomObject]@{
+                Ch         = [int]$Matches[1]
+                Name       = $p.'{a45c254e-df1c-4efd-8020-67d146a850e0},2'
+                Guid       = $_.PSChildName
+                InstanceId = "SWD\MMDEVAPI\$($grp.Prefix).$($_.PSChildName)"
+            }
+        }
+    } | Sort-Object Ch
+
+    foreach ($it in $items) {
         try {
             if ($Restore) {
-                Enable-PnpDevice -InstanceId $instanceId -Confirm:$false -ErrorAction Stop
-                Write-Host "  + $name" -ForegroundColor Green
+                Enable-PnpDevice -InstanceId $it.InstanceId -Confirm:$false -ErrorAction Stop
+                Write-Host "    + $($grp.Label) $($it.Ch)  $($it.Name)" -ForegroundColor Green
             } else {
-                Disable-PnpDevice -InstanceId $instanceId -Confirm:$false -ErrorAction Stop
-                Write-Host "  - $name" -ForegroundColor Yellow
+                Disable-PnpDevice -InstanceId $it.InstanceId -Confirm:$false -ErrorAction Stop
+                Write-Host "    - $($grp.Label) $($it.Ch)  $($it.Name)" -ForegroundColor Yellow
             }
-            $count++
+            $totalChanged++
         } catch {
-            Write-Host "  ! $name ($($_.Exception.Message))" -ForegroundColor Red
+            Write-Host "    ! $($grp.Label) $($it.Ch)  $($_.Exception.Message)" -ForegroundColor Red
         }
     }
+
+    if (-not $items) {
+        Write-Host '    (tidak ditemukan)' -ForegroundColor DarkGray
+    }
+    Write-Host ''
 }
 
-Write-Host ''
-if ($count -eq 0) {
-    Write-Host '  Belum ada jalur virtual aktif (restart laptop dulu jika baru install).' -ForegroundColor DarkGray
+if ($totalChanged -eq 0) {
+    Write-Host '  Tidak ada jalur tambahan yang diubah.' -ForegroundColor DarkGray
 } else {
-    Write-Host "  Selesai ($count jalur). Buka ulang Settings > Sound." -ForegroundColor Green
+    Write-Host "  Selesai ($totalChanged jalur diperbarui)." -ForegroundColor Green
+    Write-Host '  Tutup lalu buka ulang Settings > Sound untuk melihat daftar tunggal.' -ForegroundColor DarkGray
 }
 Write-Host ''
 Read-Host '  Enter untuk tutup'

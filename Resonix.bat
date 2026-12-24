@@ -13,8 +13,8 @@ powershell -NoProfile -Command ^
   "Write-Host '  [2] ' -NoNewline -ForegroundColor Cyan;   Write-Host 'Hotspot / Wi-Fi   ' -NoNewline -ForegroundColor White; Write-Host 'HP ke laptop (5 GHz auto)' -ForegroundColor DarkGray; " ^
   "Write-Host '  [3] ' -NoNewline -ForegroundColor Cyan;   Write-Host 'Pair nirkabel     ' -NoNewline -ForegroundColor White; Write-Host 'kode 6 digit tanpa kabel' -ForegroundColor DarkGray; " ^
   "Write-Host '  [4] ' -NoNewline -ForegroundColor Magenta; Write-Host 'Multi-output      ' -NoNewline -ForegroundColor White; Write-Host 'TWS + headset kabel' -ForegroundColor DarkGray; " ^
-  "Write-Host '  [5] ' -NoNewline -ForegroundColor DarkCyan; Write-Host 'Rapikan output    ' -NoNewline -ForegroundColor Gray;  Write-Host 'matikan jalur virtual ekstra' -ForegroundColor DarkGray; " ^
-  "Write-Host '  [6] ' -NoNewline -ForegroundColor DarkCyan; Write-Host 'Pulihkan output   ' -NoNewline -ForegroundColor Gray;  Write-Host 'aktifkan lagi jalur virtual' -ForegroundColor DarkGray; " ^
+  "Write-Host '  [5] ' -NoNewline -ForegroundColor DarkCyan; Write-Host 'Rapikan sound     ' -NoNewline -ForegroundColor Gray;  Write-Host 'sisakan 1 output & 1 input VAIO' -ForegroundColor DarkGray; " ^
+  "Write-Host '  [6] ' -NoNewline -ForegroundColor DarkCyan; Write-Host 'Pulihkan sound    ' -NoNewline -ForegroundColor Gray;  Write-Host 'aktifkan lagi 7 output & 7 input' -ForegroundColor DarkGray; " ^
   "Write-Host '  [0] ' -NoNewline -ForegroundColor DarkGray; Write-Host 'Keluar' -ForegroundColor DarkGray; " ^
   "Write-Host ''"
 
