@@ -1,11 +1,12 @@
 # Resonix
 
-Personal Windows audio bridge — phone audio to laptop (Bluetooth & 5 GHz Hotspot/Wi-Fi) and multi-headset output routing.
+Personal Windows audio bridge — phone audio to laptop (Bluetooth & 5 GHz Hotspot/Wi-Fi), laptop audio to phones via QR code, and multi-headset output routing.
 
 ## Modes
 - **Bluetooth** — native Windows A2DP receiver
 - **Hotspot / Wi-Fi** — auto-detects 5 GHz hotspot (75 ms), 2.4 GHz hotspot (120 ms), or LAN Wi-Fi (250 ms)
 - **Wireless Pairing** — cable-free 6-digit pairing
+- **Laptop → HP (QR)** — live WASAPI loopback audio streamed to one or more phones via WebSocket (`ws://`); scan the terminal QR code and tap Play (zero app install, zero pip dependencies)
 - **Multi-Output** — TWS Bluetooth + wired headset routing via Voicemeeter Potato (A1–A5)
 - **Sound Cleanup** — keep only 1 Output (`out1`) and 1 Input (`in1`) VAIO endpoint via `IPolicyConfig::SetEndpointVisibility`; disable/restore the extra 7+7 channels
 
@@ -35,7 +36,8 @@ HP - Saat Lonjakan (Lag)   | █████████████████
 | `[2]` Hotspot 2.4 GHz | HP ↔ Laptop langsung | `120 ms` | `20 ms` | Opus `128 kbps` |
 | `[2]` Wi-Fi 2.4 GHz | HP → Router → Laptop | `250 ms` | `30 ms` | Opus `128 kbps` |
 | `[1]` Bluetooth Native | HP → Laptop (A2DP) | Windows default | Windows default | SBC/AAC |
-| `[4]` Voicemeeter Potato | Laptop → A1–A5 | Delay kabel `120–200 ms` | — | `48 kHz` |
+| `[4]` Laptop → HP (QR) | Laptop → Browser HP (`ws://`) | `50 / 90 / 160 ms` | `20 ms` chunks | Stereo PCM `16-bit` |
+| `[5]` Voicemeeter Potato | Laptop → A1–A5 | Delay kabel `120–200 ms` | — | `48 kHz` |
 
 ## Design
 Zero background services, zero auto-startup. Private personal utility.
