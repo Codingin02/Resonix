@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Resonix's classic organic resonance wave-'R' icon (synthesized from user sketch)."""
+"""Generate Resonix's minimalist detached wave-'R' icon (from user's bottom sketch, waves instead of dots)."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ OUT_WOOD_ICO = ASSETS_DIR / "resonix_wood.ico"
 OUT_WAVE_ICO = ASSETS_DIR / "resonix_wave.ico"
 OUT_NOICE_ICO = ASSETS_DIR / "resonix_noice.ico"
 OUT_FINAL_ICO = ASSETS_DIR / "resonix_final.ico"
+OUT_MINIMAL_ICO = ASSETS_DIR / "resonix_minimal.ico"
 OUT_PNG_256 = ASSETS_DIR / "resonix_256.png"
 
 Pt = Tuple[float, float]
@@ -63,80 +64,73 @@ def stroke_tapered(draw: ImageDraw.ImageDraw, pts: List[Pt], widths: List[float]
         draw.ellipse((x - r, y - r, x + r, y + r), fill=255)
 
 
-def build_final_specs() -> Tuple[List[dict], List[dict]]:
-    """Normalized 200x200 geometry shared with SVG paths in cast_server.py."""
-    ribbons = [
-        # 1. Small left starter — initial acoustic pulse
+def build_final_specs() -> List[dict]:
+    """Minimalist detached wave-'R' (user's bottom sketch: left wave, 2 mini wave ripples, detached R curves).
+    Centered optically inside 200x200 space; shared verbatim with SVG paths in cast_server.py.
+    """
+    return [
+        # 1. Left flowing wave arc (distinct Wave 1)
         {
-            "name": "w1",
-            "mat": "pewter",
-            "grad": "pw",
-            "segments": [
-                ((42.0, 74.0), (50.0, 90.0), (50.0, 110.0), (42.0, 126.0)),
-            ],
-            "widths": [4.4, 7.2, 4.4],
-            "svg_w": 5.8,
-            "svg_d": "M42,74 C50,90 50,110 42,126",
-        },
-        # 2. Curved vertical spine — harmonic foundation
-        {
-            "name": "w2",
+            "name": "w1_left",
             "mat": "silver",
             "grad": "sl",
             "segments": [
-                ((58.0, 61.0), (69.0, 84.0), (69.0, 116.0), (58.0, 139.0)),
+                ((58.0, 52.0), (77.0, 82.0), (77.0, 118.0), (58.0, 148.0)),
             ],
-            "widths": [5.2, 8.6, 5.2],
-            "svg_w": 6.9,
-            "svg_d": "M58,61 C69,84 69,116 58,139",
+            "widths": [5.6, 10.0, 5.6],
+            "svg_w": 8.4,
+            "svg_d": "M58,52 C77,82 77,118 58,148",
         },
-        # 3. Flowing calligraphic abstract 'R' wave
+        # 2a. Upper mini resonance wave (replaces top dot)
         {
-            "name": "w3_r",
-            "mat": "silver",
-            "grad": "sl",
-            "segments": [
-                ((71.0, 56.0), (96.0, 55.0), (105.0, 69.0), (99.0, 84.0)),
-                ((99.0, 84.0), (95.0, 94.0), (80.0, 96.0), (77.0, 102.0)),
-                ((77.0, 102.0), (74.0, 108.0), (86.0, 118.0), (98.0, 139.0)),
-            ],
-            "widths": [5.8, 8.8, 8.0, 7.6, 8.4, 5.4],
-            "svg_w": 7.2,
-            "svg_d": "M71,56 C96,55 105,69 99,84 C95,94 80,96 77,102 C74,108 86,118 98,139",
-        },
-        # 4. Echo wave paralleling the 'R' wave — resonance
-        {
-            "name": "w4_echo",
-            "mat": "pewter",
-            "grad": "pw",
-            "segments": [
-                ((98.0, 48.0), (119.0, 55.0), (126.0, 74.0), (120.0, 90.0)),
-                ((120.0, 90.0), (116.0, 100.0), (104.0, 103.0), (102.0, 108.0)),
-                ((102.0, 108.0), (100.0, 114.0), (111.0, 125.0), (120.0, 144.0)),
-            ],
-            "widths": [4.4, 7.6, 6.8, 6.4, 7.0, 4.4],
-            "svg_w": 6.1,
-            "svg_d": "M98,48 C119,55 126,74 120,90 C116,100 104,103 102,108 C100,114 111,125 120,144",
-        },
-        # 5. Outer bronze horizon wave — expanding listening space
-        {
-            "name": "w5_outer",
+            "name": "w2_up",
             "mat": "bronze",
             "grad": "ch",
             "segments": [
-                ((128.0, 40.0), (154.0, 71.0), (154.0, 129.0), (128.0, 160.0)),
+                ((86.0, 68.0), (94.0, 76.0), (94.0, 86.0), (86.0, 94.0)),
             ],
-            "widths": [4.6, 8.8, 4.6],
-            "svg_w": 6.8,
-            "svg_d": "M128,40 C154,71 154,129 128,160",
+            "widths": [4.2, 6.8, 4.2],
+            "svg_w": 5.8,
+            "svg_d": "M86,68 C94,76 94,86 86,94",
+        },
+        # 2b. Lower mini resonance wave (replaces bottom dot)
+        {
+            "name": "w2_lo",
+            "mat": "bronze",
+            "grad": "ch",
+            "segments": [
+                ((86.0, 106.0), (94.0, 114.0), (94.0, 124.0), (86.0, 132.0)),
+            ],
+            "widths": [4.2, 6.8, 4.2],
+            "svg_w": 5.8,
+            "svg_d": "M86,106 C94,114 94,124 86,132",
+        },
+        # 3a. Detached upper 'R' bowl wave (distinct from both Wave 1 & lower leg)
+        {
+            "name": "r_top",
+            "mat": "silver",
+            "grad": "sl",
+            "segments": [
+                ((105.0, 56.0), (138.0, 52.0), (147.0, 72.0), (137.0, 88.0)),
+                ((137.0, 88.0), (131.0, 96.0), (118.0, 98.0), (109.0, 98.0)),
+            ],
+            "widths": [5.6, 9.6, 8.8, 5.4],
+            "svg_w": 8.2,
+            "svg_d": "M105,56 C138,52 147,72 137,88 C131,96 118,98 109,98",
+        },
+        # 3b. Detached lower 'R' leg wave (flowing S-tail sweeping down-right)
+        {
+            "name": "r_leg",
+            "mat": "pewter",
+            "grad": "pw",
+            "segments": [
+                ((108.0, 109.0), (120.0, 115.0), (129.0, 128.0), (139.0, 146.0)),
+            ],
+            "widths": [5.6, 9.2, 5.2],
+            "svg_w": 7.8,
+            "svg_d": "M108,109 C120,115 129,128 139,146",
         },
     ]
-    # Dual bronze resonance nodes (Laptop <-> HP bridge)
-    dots = [
-        {"name": "node_lo", "mat": "bronze", "x": 79.0, "y": 133.0, "r": 3.8},
-        {"name": "node_hi", "mat": "bronze", "x": 83.5, "y": 78.5, "r": 3.1},
-    ]
-    return ribbons, dots
 
 
 def build_medallion_base(mark_mask_512: Image.Image) -> Image.Image:
@@ -224,7 +218,7 @@ def render_material_layer(mask_512: Image.Image, mat: str) -> Image.Image:
 
 
 def render_icon() -> Image.Image:
-    ribbons, dots = build_final_specs()
+    ribbons = build_final_specs()
     masks_hi = {
         "all": Image.new("L", (HI, HI), 0),
         "silver": Image.new("L", (HI, HI), 0),
@@ -237,11 +231,6 @@ def render_icon() -> Image.Image:
         pts = sample_curve(rb["segments"], steps_each=80)
         stroke_tapered(draws[rb["mat"]], pts, rb["widths"], SCALE)
         stroke_tapered(draws["all"], pts, rb["widths"], SCALE)
-
-    for dt in dots:
-        cx, cy, rad = dt["x"] * SCALE, dt["y"] * SCALE, dt["r"] * SCALE
-        draws[dt["mat"]].ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=255)
-        draws["all"].ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=255)
 
     masks = {k: v.resize((SIZE, SIZE), Image.Resampling.LANCZOS) for k, v in masks_hi.items()}
     base_img = build_medallion_base(masks["all"])
@@ -268,7 +257,7 @@ def main() -> int:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     sizes = [(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)]
     img_256 = img.resize((256, 256), Image.Resampling.LANCZOS)
-    for ico in (OUT_ICO, OUT_WOOD_ICO, OUT_WAVE_ICO, OUT_NOICE_ICO, OUT_FINAL_ICO):
+    for ico in (OUT_ICO, OUT_WOOD_ICO, OUT_WAVE_ICO, OUT_NOICE_ICO, OUT_FINAL_ICO, OUT_MINIMAL_ICO):
         img_256.save(ico, format="ICO", sizes=sizes)
         print(f"OUT_OK {ico} ({ico.stat().st_size} bytes)")
     img_256.save(OUT_PNG_256, format="PNG")
