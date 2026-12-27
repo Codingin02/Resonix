@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Resonix's minimalist detached wave-'R' icon (from user's bottom sketch, waves instead of dots)."""
+"""Generate Resonix's compact classic detached wave-'R' icon (1 dot + directional lower arrow)."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ OUT_WAVE_ICO = ASSETS_DIR / "resonix_wave.ico"
 OUT_NOICE_ICO = ASSETS_DIR / "resonix_noice.ico"
 OUT_FINAL_ICO = ASSETS_DIR / "resonix_final.ico"
 OUT_MINIMAL_ICO = ASSETS_DIR / "resonix_minimal.ico"
+OUT_V5_ICO = ASSETS_DIR / "resonix_v5.ico"
 OUT_PNG_256 = ASSETS_DIR / "resonix_256.png"
 
 Pt = Tuple[float, float]
@@ -64,73 +65,57 @@ def stroke_tapered(draw: ImageDraw.ImageDraw, pts: List[Pt], widths: List[float]
         draw.ellipse((x - r, y - r, x + r, y + r), fill=255)
 
 
-def build_final_specs() -> List[dict]:
-    """Minimalist detached wave-'R' (user's bottom sketch: left wave, 2 mini wave ripples, detached R curves).
-    Centered optically inside 200x200 space; shared verbatim with SVG paths in cast_server.py.
+def build_final_specs() -> Tuple[List[dict], dict, List[Pt]]:
+    """Compact detached wave-'R' (scaled ~0.78x around (100,100) for generous breathing room):
+      - w1_left: slender left wave arc (silver)
+      - dot_top: single warm bronze circle (middle-top)
+      - arrow_lo: crisp small sharp chevron/arrow following the lower leg slope (bronze)
+      - r_top: detached upper R bowl arc (silver)
+      - r_leg: detached lower R leg wave sweeping down-right (pewter)
     """
-    return [
-        # 1. Left flowing wave arc (distinct Wave 1)
+    ribbons = [
+        # 1. Slender left wave arc (distinct Wave 1)
         {
             "name": "w1_left",
             "mat": "silver",
-            "grad": "sl",
             "segments": [
-                ((58.0, 52.0), (77.0, 82.0), (77.0, 118.0), (58.0, 148.0)),
+                ((67.5, 63.0), (82.0, 86.0), (82.0, 114.0), (67.5, 137.0)),
             ],
-            "widths": [5.6, 10.0, 5.6],
-            "svg_w": 8.4,
-            "svg_d": "M58,52 C77,82 77,118 58,148",
+            "widths": [4.4, 7.6, 4.4],
         },
-        # 2a. Upper mini resonance wave (replaces top dot)
-        {
-            "name": "w2_up",
-            "mat": "bronze",
-            "grad": "ch",
-            "segments": [
-                ((86.0, 68.0), (94.0, 76.0), (94.0, 86.0), (86.0, 94.0)),
-            ],
-            "widths": [4.2, 6.8, 4.2],
-            "svg_w": 5.8,
-            "svg_d": "M86,68 C94,76 94,86 86,94",
-        },
-        # 2b. Lower mini resonance wave (replaces bottom dot)
-        {
-            "name": "w2_lo",
-            "mat": "bronze",
-            "grad": "ch",
-            "segments": [
-                ((86.0, 106.0), (94.0, 114.0), (94.0, 124.0), (86.0, 132.0)),
-            ],
-            "widths": [4.2, 6.8, 4.2],
-            "svg_w": 5.8,
-            "svg_d": "M86,106 C94,114 94,124 86,132",
-        },
-        # 3a. Detached upper 'R' bowl wave (distinct from both Wave 1 & lower leg)
+        # 2. Detached upper 'R' bowl wave (silver)
         {
             "name": "r_top",
             "mat": "silver",
-            "grad": "sl",
             "segments": [
-                ((105.0, 56.0), (138.0, 52.0), (147.0, 72.0), (137.0, 88.0)),
-                ((137.0, 88.0), (131.0, 96.0), (118.0, 98.0), (109.0, 98.0)),
+                ((104.0, 66.0), (129.5, 63.0), (136.5, 78.5), (128.5, 91.0)),
+                ((128.5, 91.0), (124.0, 97.0), (114.0, 98.5), (107.0, 98.5)),
             ],
-            "widths": [5.6, 9.6, 8.8, 5.4],
-            "svg_w": 8.2,
-            "svg_d": "M105,56 C138,52 147,72 137,88 C131,96 118,98 109,98",
+            "widths": [4.4, 7.4, 6.8, 4.2],
         },
-        # 3b. Detached lower 'R' leg wave (flowing S-tail sweeping down-right)
+        # 3. Detached lower 'R' leg wave sweeping down-right (pewter)
         {
             "name": "r_leg",
             "mat": "pewter",
-            "grad": "pw",
             "segments": [
-                ((108.0, 109.0), (120.0, 115.0), (129.0, 128.0), (139.0, 146.0)),
+                ((106.5, 107.0), (116.0, 112.0), (123.0, 122.0), (130.5, 135.5)),
             ],
-            "widths": [5.6, 9.2, 5.2],
-            "svg_w": 7.8,
-            "svg_d": "M108,109 C120,115 129,128 139,146",
+            "widths": [4.4, 7.0, 4.0],
         },
     ]
+
+    # Single warm champagne-bronze round dot at upper-middle
+    dot_top = {"cx": 90.5, "cy": 84.5, "r": 4.2, "mat": "bronze"}
+
+    # Small sharp directional arrow/dart following r_leg's exact downward-right slope
+    arrow_tip = (97.5, 126.5)
+    arrow_poly = [
+        (87.0, 109.5),   # upper-left wing
+        (97.5, 126.5),   # sharp tip pointing along r_leg (down-right)
+        (82.5, 116.5),   # lower-left wing
+        (87.5, 115.2),   # crisp inner notch
+    ]
+    return ribbons, dot_top, arrow_poly
 
 
 def build_medallion_base(mark_mask_512: Image.Image) -> Image.Image:
@@ -218,7 +203,7 @@ def render_material_layer(mask_512: Image.Image, mat: str) -> Image.Image:
 
 
 def render_icon() -> Image.Image:
-    ribbons = build_final_specs()
+    ribbons, dot_top, arrow_poly = build_final_specs()
     masks_hi = {
         "all": Image.new("L", (HI, HI), 0),
         "silver": Image.new("L", (HI, HI), 0),
@@ -231,6 +216,16 @@ def render_icon() -> Image.Image:
         pts = sample_curve(rb["segments"], steps_each=80)
         stroke_tapered(draws[rb["mat"]], pts, rb["widths"], SCALE)
         stroke_tapered(draws["all"], pts, rb["widths"], SCALE)
+
+    # Single bronze circle
+    cx, cy, rad = dot_top["cx"] * SCALE, dot_top["cy"] * SCALE, dot_top["r"] * SCALE
+    draws["bronze"].ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=255)
+    draws["all"].ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=255)
+
+    # Small sharp bronze directional arrow following r_leg
+    apts = [(px * SCALE, py * SCALE) for (px, py) in arrow_poly]
+    draws["bronze"].polygon(apts, fill=255)
+    draws["all"].polygon(apts, fill=255)
 
     masks = {k: v.resize((SIZE, SIZE), Image.Resampling.LANCZOS) for k, v in masks_hi.items()}
     base_img = build_medallion_base(masks["all"])
@@ -257,7 +252,7 @@ def main() -> int:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     sizes = [(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)]
     img_256 = img.resize((256, 256), Image.Resampling.LANCZOS)
-    for ico in (OUT_ICO, OUT_WOOD_ICO, OUT_WAVE_ICO, OUT_NOICE_ICO, OUT_FINAL_ICO, OUT_MINIMAL_ICO):
+    for ico in (OUT_ICO, OUT_WOOD_ICO, OUT_WAVE_ICO, OUT_NOICE_ICO, OUT_FINAL_ICO, OUT_MINIMAL_ICO, OUT_V5_ICO):
         img_256.save(ico, format="ICO", sizes=sizes)
         print(f"OUT_OK {ico} ({ico.stat().st_size} bytes)")
     img_256.save(OUT_PNG_256, format="PNG")

@@ -948,6 +948,19 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         <span class="glass-opt" data-mode="super">Super Stereo</span>
       </div>
     </div>
+
+    <div class="glass-block">
+      <div class="glass-head">
+        <span class="glass-title">Speaker</span>
+        <span id="chBadge" class="glass-spec">L + R</span>
+      </div>
+      <div id="cSeg" class="glass-seg cols-3" style="--seg-count:3" role="radiogroup" aria-label="Posisi speaker HP">
+        <div class="glass-thumb"></div>
+        <span class="glass-opt" data-ch="left">Kiri &middot; L</span>
+        <span class="glass-opt on" data-ch="both">L + R</span>
+        <span class="glass-opt" data-ch="right">Kanan &middot; R</span>
+      </div>
+    </div>
   </div>
 
   <!-- 12-Band Graphic EQ (Hold-then-Slide Only) -->
@@ -977,16 +990,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 <script>
 (() => {
   const WAVE_PATHS = [
-    { d: 'M58,52 C77,82 77,118 58,148', g: 'sl', w: 8.4 },
-    { d: 'M86,68 C94,76 94,86 86,94', g: 'ch', w: 5.8 },
-    { d: 'M86,106 C94,114 94,124 86,132', g: 'ch', w: 5.8 },
-    { d: 'M105,56 C138,52 147,72 137,88 C131,96 118,98 109,98', g: 'sl', w: 8.2 },
-    { d: 'M108,109 C120,115 129,128 139,146', g: 'pw', w: 7.8 },
+    { d: 'M67.5,63 C82,86 82,114 67.5,137', g: 'sl', w: 6.6 },
+    { d: 'M104,66 C129.5,63 136.5,78.5 128.5,91 C124,97 114,98.5 107,98.5', g: 'sl', w: 6.4 },
+    { d: 'M106.5,107 C116,112 123,122 130.5,135.5', g: 'pw', w: 6.2 },
   ];
 
   function medallionInner(uid) {
-    const sh = WAVE_PATHS.map(p => '<path d="' + p.d + '" stroke-width="' + (p.w + 0.6).toFixed(1) + '"/>').join('');
-    const fg = WAVE_PATHS.map(p => '<path d="' + p.d + '" stroke="url(#' + p.g + uid + ')" stroke-width="' + p.w.toFixed(1) + '"/>').join('');
+    const sh = WAVE_PATHS.map(p => '<path d="' + p.d + '" stroke-width="' + (p.w + 0.6).toFixed(1) + '"/>').join('')
+      + '<circle cx="90.5" cy="84.5" r="4.2" fill="#140b06" stroke="none"/>'
+      + '<polygon points="87.0,109.5 97.5,126.5 82.5,116.5 87.5,115.2" fill="#140b06" stroke="none"/>';
+    const fg = WAVE_PATHS.map(p => '<path d="' + p.d + '" stroke="url(#' + p.g + uid + ')" stroke-width="' + p.w.toFixed(1) + '"/>').join('')
+      + '<circle cx="90.5" cy="84.5" r="4.2" fill="url(#ch' + uid + ')" stroke="none"/>'
+      + '<polygon points="87.0,109.5 97.5,126.5 82.5,116.5 87.5,115.2" fill="url(#ch' + uid + ')" stroke="none"/>';
     return (
       '<defs>' +
         '<radialGradient id="bz' + uid + '" cx="28%" cy="22%" r="78%">' +
@@ -1048,12 +1063,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   const QUALITY_OPTS = ['low', 'std', 'cd', 'hires'];
   const MODE_OPTS = ['mono', 'stereo', 'super'];
+  const CH_OPTS = ['left', 'both', 'right'];
+  const CH_LABELS = { left: 'Kiri (L)', both: 'L + R', right: 'Kanan (R)' };
   const LEGACY_Q = { sd: 'std', hd: 'hires' };
   const QUALITY_INFO = {
-    low:   { name: 'Low',    div: 3, bits: 16, nom: '512 kbps' },
-    std:   { name: 'Std',    div: 2, bits: 16, nom: '768 kbps' },
-    cd:    { name: 'CD',     div: 1, bits: 16, nom: '1.54 Mbps' },
-    hires: { name: 'Hi-Res', div: 1, bits: 32, nom: '3.07 Mbps' },
+    low:   { name: 'Low',    div: 3, bits: '16-bit',       nom: '512 kbps' },
+    std:   { name: 'Std',    div: 2, bits: '16-bit',       nom: '768 kbps' },
+    cd:    { name: 'CD',     div: 1, bits: '16-bit',       nom: '1.54 Mbps' },
+    hires: { name: 'Hi-Res', div: 1, bits: '32-bit float', nom: '3.07 Mbps' },
   };
 
   function delayTierName(ms) {
@@ -1076,6 +1093,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const devName = document.getElementById('devName');
   const fmtInfo = document.getElementById('fmtInfo');
   const qSpec = document.getElementById('qSpec');
+  const chBadge = document.getElementById('chBadge');
   const listenerCnt = document.getElementById('listenerCnt');
   const delaySlider = document.getElementById('delaySlider');
   const delayMsEl = document.getElementById('delayMs');
@@ -1101,6 +1119,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let lastVolume = 100;
   let quality = 'cd';
   let spatialMode = 'stereo';
+  let channel = 'both';
   let bufferMs = Number(delaySlider.value) || 80;
   let targetDelay = bufferMs / 1000;
   let eqGains = new Array(EQ_BANDS.length).fill(0);
@@ -1238,15 +1257,24 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const info = QUALITY_INFO[quality] || QUALITY_INFO.cd;
     const effKhz = (sampleRate / info.div / 1000).toFixed(1);
     const rateStr = (running && rxRateText) ? rxRateText : info.nom;
-    const spec = effKhz + ' kHz · ' + info.bits + '-bit · ' + rateStr;
+    const spec = effKhz + ' kHz · ' + info.bits + ' · ' + rateStr;
     qSpec.textContent = spec;
     fmtInfo.textContent = info.name + ' · ' + spec;
+  }
+
+  function renderListeners(count, chCounts) {
+    if (typeof count !== 'number') return;
+    if (chCounts && (chCounts.left > 0 || chCounts.right > 0)) {
+      listenerCnt.textContent = count + ' (L:' + chCounts.left + ' · R:' + chCounts.right + ')';
+    } else {
+      listenerCnt.textContent = String(count);
+    }
   }
 
   function sendTune() {
     if (ws && ws.readyState === WebSocket.OPEN) {
       try {
-        ws.send(JSON.stringify({ type: 'tune', bufferMs: bufferMs, quality: quality }));
+        ws.send(JSON.stringify({ type: 'tune', bufferMs: bufferMs, quality: quality, channel: channel }));
       } catch (_) {}
     }
   }
@@ -1297,6 +1325,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   let qGlassCtrl = null;
   let mGlassCtrl = null;
+  let cGlassCtrl = null;
 
   function applyQuality(q) {
     q = LEGACY_Q[q] || q;
@@ -1310,22 +1339,35 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     sendTune();
   }
 
-  function applySpatialMode(mode) {
-    if (!MODE_OPTS.includes(mode)) mode = 'stereo';
-    spatialMode = mode;
-    document.querySelectorAll('[data-mode]').forEach(el => el.classList.toggle('on', el.dataset.mode === mode));
-    if (mGlassCtrl) mGlassCtrl.sync();
-    try { localStorage.setItem('resonix_mode', mode); } catch (_) {}
+  function applyAudioMatrix() {
     if (!audioCtx || !mLL) return;
     const t = audioCtx.currentTime;
     const tc = 0.015;
-    if (mode === 'mono') {
+    if (channel === 'left') {
+      // Discrete Left speaker (true 2-phone stereo/surround, zero Right crosstalk)
+      mLL.gain.setTargetAtTime(1.0, t, tc);
+      mLR.gain.setTargetAtTime(0.0, t, tc);
+      mRL.gain.setTargetAtTime(1.0, t, tc);
+      mRR.gain.setTargetAtTime(0.0, t, tc);
+      haasGain.gain.setTargetAtTime(0.0, t, tc);
+      return;
+    }
+    if (channel === 'right') {
+      // Discrete Right speaker (true 2-phone stereo/surround, zero Left crosstalk)
+      mLL.gain.setTargetAtTime(0.0, t, tc);
+      mLR.gain.setTargetAtTime(1.0, t, tc);
+      mRL.gain.setTargetAtTime(0.0, t, tc);
+      mRR.gain.setTargetAtTime(1.0, t, tc);
+      haasGain.gain.setTargetAtTime(0.0, t, tc);
+      return;
+    }
+    if (spatialMode === 'mono') {
       mLL.gain.setTargetAtTime(0.5, t, tc);
       mLR.gain.setTargetAtTime(0.5, t, tc);
       mRL.gain.setTargetAtTime(0.5, t, tc);
       mRR.gain.setTargetAtTime(0.5, t, tc);
       haasGain.gain.setTargetAtTime(0.0, t, tc);
-    } else if (mode === 'stereo') {
+    } else if (spatialMode === 'stereo') {
       mLL.gain.setTargetAtTime(1.0, t, tc);
       mLR.gain.setTargetAtTime(0.0, t, tc);
       mRL.gain.setTargetAtTime(0.0, t, tc);
@@ -1338,6 +1380,26 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       mRR.gain.setTargetAtTime(1.405, t, tc);
       haasGain.gain.setTargetAtTime(0.24, t, tc);
     }
+  }
+
+  function applySpatialMode(mode) {
+    if (!MODE_OPTS.includes(mode)) mode = 'stereo';
+    spatialMode = mode;
+    document.querySelectorAll('[data-mode]').forEach(el => el.classList.toggle('on', el.dataset.mode === mode));
+    if (mGlassCtrl) mGlassCtrl.sync();
+    try { localStorage.setItem('resonix_mode', mode); } catch (_) {}
+    applyAudioMatrix();
+  }
+
+  function applyChannel(ch) {
+    if (!CH_OPTS.includes(ch)) ch = 'both';
+    channel = ch;
+    document.querySelectorAll('[data-ch]').forEach(el => el.classList.toggle('on', el.dataset.ch === ch));
+    if (chBadge) chBadge.textContent = CH_LABELS[ch] || 'L + R';
+    if (cGlassCtrl) cGlassCtrl.sync();
+    try { localStorage.setItem('resonix_channel', ch); } catch (_) {}
+    applyAudioMatrix();
+    sendTune();
   }
 
   // ---- iOS Liquid Glass Hold-Pop-Slide Segmented Control ----
@@ -2136,7 +2198,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
             sampleRate = msg.sampleRate || 48000;
             currentDevice = msg.device || 'Default Audio';
             devName.textContent = currentDevice;
-            if (typeof msg.listeners === 'number') listenerCnt.textContent = String(msg.listeners);
+            if (typeof msg.listeners === 'number') renderListeners(msg.listeners, msg.channelCounts);
             updateFormatLabel();
             if (running) {
               setStatus('live', 'Live');
@@ -2144,7 +2206,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
             }
             nextTime = 0;
           } else if (msg.type === 'stats' && typeof msg.listeners === 'number') {
-            listenerCnt.textContent = String(msg.listeners);
+            renderListeners(msg.listeners, msg.channelCounts);
           }
         } catch (_) {}
       } else if (ev.data instanceof ArrayBuffer) {
@@ -2263,6 +2325,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       drawWoodRings();
       if (qGlassCtrl) qGlassCtrl.sync();
       if (mGlassCtrl) mGlassCtrl.sync();
+      if (cGlassCtrl) cGlassCtrl.sync();
       renderVolumeUI();
     }, 90);
   }
@@ -2273,12 +2336,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   buildEqUI();
   qGlassCtrl = bindGlassSegment(document.getElementById('qSeg'), QUALITY_OPTS, () => quality, applyQuality);
   mGlassCtrl = bindGlassSegment(document.getElementById('mSeg'), MODE_OPTS, () => spatialMode, applySpatialMode);
+  cGlassCtrl = bindGlassSegment(document.getElementById('cSeg'), CH_OPTS, () => channel, applyChannel);
 
   // Restore saved preferences
   try {
     const st = localStorage.getItem('resonix_theme'); if (st) applyTheme(st);
     const sq = localStorage.getItem('resonix_quality'); if (sq) applyQuality(sq);
     const sm = localStorage.getItem('resonix_mode'); if (sm) applySpatialMode(sm);
+    const sc = localStorage.getItem('resonix_channel'); if (sc) applyChannel(sc);
     const sd = localStorage.getItem('resonix_delay');
     if (sd) { delaySlider.value = sd; applyDelay(sd); }
     const se = localStorage.getItem('resonix_eq12');
@@ -2304,7 +2369,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
 
 ICON_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="bz" cx="28%" cy="22%" r="78%"><stop offset="0%" stop-color="#e9ebee"/><stop offset="42%" stop-color="#9ca0a7"/><stop offset="78%" stop-color="#5d6066"/><stop offset="100%" stop-color="#c9ccd1"/></radialGradient><radialGradient id="wd" cx="34%" cy="28%" r="74%"><stop offset="0%" stop-color="#6b472d"/><stop offset="56%" stop-color="#3f2718"/><stop offset="100%" stop-color="#22150d"/></radialGradient><linearGradient id="sl" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#f2f3f5"/><stop offset="58%" stop-color="#cfd3d8"/><stop offset="100%" stop-color="#9fa4ac"/></linearGradient><linearGradient id="pw" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#d8d4cc"/><stop offset="100%" stop-color="#9e9990"/></linearGradient><linearGradient id="ch" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e6c496"/><stop offset="100%" stop-color="#b9864e"/></linearGradient><linearGradient id="br" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#d2a06c"/><stop offset="100%" stop-color="#9e6d3d"/></linearGradient><clipPath id="cl"><circle cx="100" cy="100" r="82"/></clipPath></defs><circle cx="100" cy="100" r="97" fill="url(#bz)"/><circle cx="100" cy="100" r="84" fill="#170f0a"/><circle cx="100" cy="100" r="82" fill="url(#wd)"/><g clip-path="url(#cl)" fill="none" stroke-linecap="round" opacity="0.44"><ellipse cx="96" cy="96" rx="68" ry="62" stroke="#1e1109" stroke-width="3.6"/><ellipse cx="96" cy="96" rx="54" ry="49" stroke="#855a3b" stroke-width="2.1"/><ellipse cx="96" cy="96" rx="40" ry="36" stroke="#1c1009" stroke-width="3.0"/><ellipse cx="96" cy="96" rx="26" ry="23" stroke="#7f5639" stroke-width="1.8"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M58,52 C77,82 77,118 58,148" stroke="url(#sl)" stroke-width="8.4"/><path d="M86,68 C94,76 94,86 86,94" stroke="url(#ch)" stroke-width="5.8"/><path d="M86,106 C94,114 94,124 86,132" stroke="url(#ch)" stroke-width="5.8"/><path d="M105,56 C138,52 147,72 137,88 C131,96 118,98 109,98" stroke="url(#sl)" stroke-width="8.2"/><path d="M108,109 C120,115 129,128 139,146" stroke="url(#pw)" stroke-width="7.8"/></g></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="bz" cx="28%" cy="22%" r="78%"><stop offset="0%" stop-color="#e9ebee"/><stop offset="42%" stop-color="#9ca0a7"/><stop offset="78%" stop-color="#5d6066"/><stop offset="100%" stop-color="#c9ccd1"/></radialGradient><radialGradient id="wd" cx="34%" cy="28%" r="74%"><stop offset="0%" stop-color="#6b472d"/><stop offset="56%" stop-color="#3f2718"/><stop offset="100%" stop-color="#22150d"/></radialGradient><linearGradient id="sl" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#f2f3f5"/><stop offset="58%" stop-color="#cfd3d8"/><stop offset="100%" stop-color="#9fa4ac"/></linearGradient><linearGradient id="pw" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#d8d4cc"/><stop offset="100%" stop-color="#9e9990"/></linearGradient><linearGradient id="ch" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e6c496"/><stop offset="100%" stop-color="#b9864e"/></linearGradient><linearGradient id="br" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#d2a06c"/><stop offset="100%" stop-color="#9e6d3d"/></linearGradient><clipPath id="cl"><circle cx="100" cy="100" r="82"/></clipPath></defs><circle cx="100" cy="100" r="97" fill="url(#bz)"/><circle cx="100" cy="100" r="84" fill="#170f0a"/><circle cx="100" cy="100" r="82" fill="url(#wd)"/><g clip-path="url(#cl)" fill="none" stroke-linecap="round" opacity="0.44"><ellipse cx="96" cy="96" rx="68" ry="62" stroke="#1e1109" stroke-width="3.6"/><ellipse cx="96" cy="96" rx="54" ry="49" stroke="#855a3b" stroke-width="2.1"/><ellipse cx="96" cy="96" rx="40" ry="36" stroke="#1c1009" stroke-width="3.0"/><ellipse cx="96" cy="96" rx="26" ry="23" stroke="#7f5639" stroke-width="1.8"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M67.5,63 C82,86 82,114 67.5,137" stroke="url(#sl)" stroke-width="6.6"/><path d="M104,66 C129.5,63 136.5,78.5 128.5,91 C124,97 114,98.5 107,98.5" stroke="url(#sl)" stroke-width="6.4"/><path d="M106.5,107 C116,112 123,122 130.5,135.5" stroke="url(#pw)" stroke-width="6.2"/><circle cx="90.5" cy="84.5" r="4.2" fill="url(#ch)" stroke="none"/><polygon points="87.0,109.5 97.5,126.5 82.5,116.5 87.5,115.2" fill="url(#ch)" stroke="none"/></g></svg>'
 )
 
 
@@ -2487,16 +2552,23 @@ def encode_audio_variant(raw_f32: bytes, quality: str) -> bytes:
 class ClientState:
     def __init__(self) -> None:
         self.quality: str = "cd"
+        self.channel: str = "both"
         self.buffer_ms: int = 80
         self.max_frames: int = 11
         self.q: queue.Queue[Optional[bytes]] = queue.Queue(maxsize=48)
         self.qlock = threading.Lock()
 
-    def set_tune(self, buffer_ms: Optional[int], quality: Optional[str]) -> None:
+    def set_tune(self, buffer_ms: Optional[int], quality: Optional[str], channel: Optional[str] = None) -> bool:
+        ch_changed = False
         if isinstance(quality, str):
             q = _LEGACY_QUALITY.get(quality.lower(), quality.lower())
             if q in ("low", "std", "cd", "hires"):
                 self.quality = q
+        if isinstance(channel, str):
+            ch = channel.lower()
+            if ch in ("both", "left", "right") and ch != self.channel:
+                self.channel = ch
+                ch_changed = True
         if isinstance(buffer_ms, (int, float)):
             bm = max(20, min(240, int(buffer_ms)))
             self.buffer_ms = bm
@@ -2508,6 +2580,7 @@ class ClientState:
                         self.q.get_nowait()
                     except queue.Empty:
                         break
+        return ch_changed
 
     def push(self, frame: Optional[bytes]) -> None:
         with self.qlock:
@@ -2554,6 +2627,13 @@ class AudioBroadcaster:
         with self.lock:
             return len(self.clients)
 
+    def channel_counts(self) -> Dict[str, int]:
+        counts = {"both": 0, "left": 0, "right": 0}
+        with self.lock:
+            for cs in self.clients:
+                counts[cs.channel] = counts.get(cs.channel, 0) + 1
+        return counts
+
     def config_frame(self) -> bytes:
         msg = json.dumps({
             "type": "config",
@@ -2563,11 +2643,16 @@ class AudioBroadcaster:
             "bitsPerSample": 32,
             "format": "f32",
             "listeners": self.listener_count(),
+            "channelCounts": self.channel_counts(),
         })
         return ws_frame(0x1, msg.encode("utf-8"))
 
     def stats_frame(self) -> bytes:
-        msg = json.dumps({"type": "stats", "listeners": self.listener_count()})
+        msg = json.dumps({
+            "type": "stats",
+            "listeners": self.listener_count(),
+            "channelCounts": self.channel_counts(),
+        })
         return ws_frame(0x1, msg.encode("utf-8"))
 
     def add_client(self) -> ClientState:
@@ -2821,11 +2906,13 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                         break
                     elif opcode == 0x9:  # ping
                         safe_send(ws_frame(0xA, payload))
-                    elif opcode == 0x1:  # text control message (tune buffer/quality)
+                    elif opcode == 0x1:  # text control message (tune buffer/quality/channel)
                         try:
                             msg = json.loads(payload.decode("utf-8", errors="ignore"))
                             if msg.get("type") == "tune":
-                                cs.set_tune(msg.get("bufferMs"), msg.get("quality"))
+                                if cs.set_tune(msg.get("bufferMs"), msg.get("quality"), msg.get("channel")):
+                                    hub._broadcast_control(hub.stats_frame())
+                                    hub._notify()
                         except Exception:
                             pass
             finally:

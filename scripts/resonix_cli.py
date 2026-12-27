@@ -423,8 +423,11 @@ class ResonixApp:
         print(f"  {C_WHITE}{url}{C_RST}  {C_DIM}({label0}){C_RST}")
         for alt_ip, alt_label in ips[1:]:
             print(f"  {C_DIM}alt  http://{alt_ip}:{port}  ({alt_label}){C_RST}")
-        rate_khz = float(st["sampleRate"]) / 1000.0  # type: ignore[arg-type]
-        print(f"  {C_DIM}Sumber     {C_RST}{st['device']} ({rate_khz:.1f} kHz)")
+        rate_hz = int(st["sampleRate"])  # type: ignore[arg-type]
+        rate_khz = rate_hz / 1000.0
+        print(f"  {C_DIM}Sumber     {C_RST}{st['device']} ({rate_khz:.1f} kHz · 32-bit float)")
+        if rate_hz <= 48000:
+            print(f"  {C_DIM}Info       Untuk >48 kHz: Windows Sound > Properties > Advanced > 96/192 kHz 32-bit{C_RST}")
         print(f"  {C_DIM}Pendengar  {C_RST}{st['listeners']}  {C_DIM}·  ketik 'qr' / 'status' / 'stop 4'{C_RST}")
         print()
 
