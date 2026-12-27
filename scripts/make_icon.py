@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter
 SIZE = 512
 CX = CY = SIZE / 2.0
 OUT_ICO = Path(__file__).resolve().parent.parent / "assets" / "resonix.ico"
+OUT_WOOD_ICO = Path(__file__).resolve().parent.parent / "assets" / "resonix_wood.ico"
 
 
 def cubic_bezier(
@@ -209,7 +210,9 @@ def main() -> int:
     OUT_ICO.parent.mkdir(parents=True, exist_ok=True)
     sizes = [(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)]
     img.resize((256, 256), Image.Resampling.LANCZOS).save(OUT_ICO, format="ICO", sizes=sizes)
+    img.resize((256, 256), Image.Resampling.LANCZOS).save(OUT_WOOD_ICO, format="ICO", sizes=sizes)
     print(f"ICON_OK {OUT_ICO} ({OUT_ICO.stat().st_size} bytes)")
+    print(f"ICON_OK {OUT_WOOD_ICO} ({OUT_WOOD_ICO.stat().st_size} bytes)")
 
     if len(sys.argv) > 1:
         preview = Path(sys.argv[1])
