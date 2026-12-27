@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Resonix's classic walnut-wood & brushed-silver rightward-wave 'R' icon."""
+"""Generate Resonix's walnut-wood & brushed-silver 5-wave rightward 'R' icon."""
 
 from __future__ import annotations
 
@@ -13,9 +13,73 @@ from PIL import Image, ImageDraw, ImageFilter
 
 SIZE = 512
 CX = CY = SIZE / 2.0
+SCALE_200 = SIZE / 200.0
 OUT_ICO = Path(__file__).resolve().parent.parent / "assets" / "resonix.ico"
 OUT_WOOD_ICO = Path(__file__).resolve().parent.parent / "assets" / "resonix_wood.ico"
+OUT_WAVE_ICO = Path(__file__).resolve().parent.parent / "assets" / "resonix_wave.ico"
 OUT_PNG_256 = Path(__file__).resolve().parent.parent / "assets" / "resonix_256.png"
+
+# Shared normalized 200x200 coordinate paths (verbatim match with SVG in cast_server.py)
+# 5 smooth rounded-cap rightward soundwave ribbons sculpting an uppercase 'R':
+#   Wave 1: left curved spine (brushed silver)
+#   Wave 2: primary R bowl + sweeping diagonal leg wave (brushed silver)
+#   Wave 3: parallel rightward echo wave (satin pewter-silver)
+#   Wave 4: outer rightward soundwave (warm champagne-bronze)
+#   Wave 5: outermost delicate rightward wave pulse (warm bronze)
+WAVE_SPECS = [
+    {
+        "name": "w1",
+        "layer": "silver",
+        "segments": [
+            ((48.0, 56.0), (57.0, 80.0), (57.0, 120.0), (48.0, 144.0)),
+        ],
+        "widths": [10.8, 12.2, 10.8],
+    },
+    {
+        "name": "w2",
+        "layer": "silver",
+        "segments": [
+            ((68.0, 55.0), (102.0, 53.0), (110.0, 65.0), (107.0, 78.0)),
+            ((107.0, 78.0), (104.0, 89.0), (90.0, 92.0), (79.0, 96.0)),
+            ((79.0, 96.0), (71.0, 99.0), (71.0, 105.0), (78.0, 110.0)),
+            ((78.0, 110.0), (91.0, 119.0), (102.0, 131.0), (110.0, 145.0)),
+        ],
+        "widths": [10.8, 12.0, 11.4, 11.8, 10.4],
+    },
+    {
+        "name": "w3",
+        "layer": "pewter",
+        "segments": [
+            ((113.0, 53.0), (128.0, 61.0), (132.0, 74.0), (128.0, 85.0)),
+            ((128.0, 85.0), (124.0, 94.0), (114.0, 97.0), (105.0, 100.0)),
+            ((105.0, 100.0), (98.0, 103.0), (99.0, 108.0), (105.0, 113.0)),
+            ((105.0, 113.0), (115.0, 121.0), (124.0, 131.0), (130.0, 143.0)),
+        ],
+        "widths": [8.4, 9.8, 9.2, 9.4, 8.2],
+    },
+    {
+        "name": "w4",
+        "layer": "champagne",
+        "segments": [
+            ((133.0, 61.0), (146.0, 69.0), (149.0, 80.0), (145.0, 90.0)),
+            ((145.0, 90.0), (142.0, 97.0), (133.0, 100.0), (126.0, 103.0)),
+            ((126.0, 103.0), (120.0, 106.0), (120.0, 110.0), (126.0, 115.0)),
+            ((126.0, 115.0), (134.0, 121.0), (141.0, 128.0), (146.0, 136.0)),
+        ],
+        "widths": [6.4, 7.6, 7.0, 7.2, 6.2],
+    },
+    {
+        "name": "w5",
+        "layer": "bronze",
+        "segments": [
+            ((151.0, 71.0), (161.0, 79.0), (163.0, 88.0), (159.0, 96.0)),
+            ((159.0, 96.0), (156.0, 102.0), (149.0, 104.0), (144.0, 107.0)),
+            ((144.0, 107.0), (139.0, 109.0), (139.0, 113.0), (144.0, 117.0)),
+            ((144.0, 117.0), (149.0, 121.0), (154.0, 125.0), (157.0, 130.0)),
+        ],
+        "widths": [4.4, 5.4, 4.8, 5.0, 4.2],
+    },
+]
 
 
 def cubic_bezier(
@@ -23,7 +87,7 @@ def cubic_bezier(
     p1: Tuple[float, float],
     p2: Tuple[float, float],
     p3: Tuple[float, float],
-    steps: int = 120,
+    steps: int = 80,
 ) -> List[Tuple[float, float]]:
     pts: List[Tuple[float, float]] = []
     for i in range(steps + 1):
@@ -54,56 +118,39 @@ def draw_smooth_stroke(
         draw.ellipse((x - r, y - r, x + r, y + r), fill=val)
 
 
-def build_wave_r_masks() -> Tuple[Image.Image, Image.Image, Image.Image]:
-    """Build crisp, non-cluttering rightward-wave 'R' emblem (3 wave layers + clean spine).
+def build_wave_r_masks() -> Tuple[Image.Image, Image.Image, Image.Image, Image.Image, Image.Image]:
+    """Render the 5 rightward soundwave 'R' ribbons onto separate supersampled masks."""
+    s = 2  # 1024x1024 supersampling for crisp anti-aliasing
+    scale = SCALE_200 * s
+    layers = {
+        "silver": Image.new("L", (SIZE * s, SIZE * s), 0),
+        "pewter": Image.new("L", (SIZE * s, SIZE * s), 0),
+        "champagne": Image.new("L", (SIZE * s, SIZE * s), 0),
+        "bronze": Image.new("L", (SIZE * s, SIZE * s), 0),
+    }
+    draws = {k: ImageDraw.Draw(v) for k, v in layers.items()}
 
-    Returns (full_mask, main_silver_mask, inner_warm_mask).
-    """
-    s = 2  # 1024x1024 supersampling for razor-sharp anti-aliasing
-    main_m = Image.new("L", (SIZE * s, SIZE * s), 0)
-    warm_m = Image.new("L", (SIZE * s, SIZE * s), 0)
-    dm = ImageDraw.Draw(main_m)
-    dw = ImageDraw.Draw(warm_m)
+    for spec in WAVE_SPECS:
+        pts: List[Tuple[float, float]] = []
+        for idx, seg in enumerate(spec["segments"]):
+            seg_pts = cubic_bezier(*seg, steps=90)
+            if idx > 0:
+                seg_pts = seg_pts[1:]
+            pts.extend([(p[0] * scale, p[1] * scale) for p in seg_pts])
+        widths = [w * scale for w in spec["widths"]]
+        draw_smooth_stroke(draws[spec["layer"]], pts, widths)
 
-    def sp(pts: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
-        return [(p[0] * s, p[1] * s) for p in pts]
-
-    # 1. Clean vertical left spine with subtle soft curve (Noice-inspired fluidity)
-    spine = cubic_bezier((162, 138), (160, 210), (160, 290), (162, 376))
-    draw_smooth_stroke(dm, sp(spine), [36 * s, 35 * s, 36 * s])
-
-    # 2. Wave 1 (Outer 'R' upper crest -> smooth sweeping arc -> curls back in at waist)
-    #    Continuous tangent from top of spine: unmistakable capital 'R' bowl!
-    bowl_outer = cubic_bezier((162, 138), (288, 126), (344, 152), (344, 206))
-    bowl_return = cubic_bezier((344, 206), (344, 250), (298, 272), (218, 274))
-    draw_smooth_stroke(dm, sp(bowl_outer), [36 * s, 35 * s, 32 * s])
-    draw_smooth_stroke(dm, sp(bowl_return), [32 * s, 29 * s, 26 * s])
-
-    # 3. Clean diagonal leg flowing gracefully downward-right from the waist
-    leg_main = cubic_bezier((242, 274), (278, 304), (312, 342), (344, 378))
-    draw_smooth_stroke(dm, sp(leg_main), [32 * s, 33 * s, 30 * s])
-
-    # 4. Inner warm champagne wave (echoing rightward sound emission inside the 'R' counter)
-    wave_in_top = cubic_bezier((208, 198), (242, 184), (274, 190), (290, 212))
-    draw_smooth_stroke(dw, sp(wave_in_top), [18 * s, 20 * s, 14 * s])
-
-    # 5. Outer rightward soundwave ripple 1 (hugging the bowl & sweeping right — warm bronze-silver)
-    wave_ext_1 = cubic_bezier((356, 156), (382, 188), (384, 232), (358, 264))
-    draw_smooth_stroke(dw, sp(wave_ext_1), [12 * s, 20 * s, 12 * s])
-
-    # 6. Outer rightward soundwave ripple 2 (subtle outer pulse echoing right)
-    wave_ext_2 = cubic_bezier((388, 178), (406, 202), (406, 230), (388, 254))
-    draw_smooth_stroke(dw, sp(wave_ext_2), [8 * s, 13 * s, 8 * s])
-
-    # Carve crisp clean negative space between spine and bowl return/inner wave if needed
-    # (Already cleanly separated — keep spine continuous and bowl flowing smoothly right)
-    full_np = np.maximum(np.asarray(main_m, dtype=np.uint8), np.asarray(warm_m, dtype=np.uint8))
+    full_np = np.zeros((SIZE * s, SIZE * s), dtype=np.uint8)
+    for m in layers.values():
+        full_np = np.maximum(full_np, np.asarray(m, dtype=np.uint8))
     full_m = Image.fromarray(full_np, mode="L")
 
     return (
         full_m.resize((SIZE, SIZE), Image.Resampling.LANCZOS),
-        main_m.resize((SIZE, SIZE), Image.Resampling.LANCZOS),
-        warm_m.resize((SIZE, SIZE), Image.Resampling.LANCZOS),
+        layers["silver"].resize((SIZE, SIZE), Image.Resampling.LANCZOS),
+        layers["pewter"].resize((SIZE, SIZE), Image.Resampling.LANCZOS),
+        layers["champagne"].resize((SIZE, SIZE), Image.Resampling.LANCZOS),
+        layers["bronze"].resize((SIZE, SIZE), Image.Resampling.LANCZOS),
     )
 
 
@@ -114,41 +161,35 @@ def render_icon() -> Image.Image:
     r = np.sqrt(dx * dx + dy * dy)
     theta = np.arctan2(dy, dx)
 
-    r_full, r_main, r_warm = build_wave_r_masks()
+    r_full, r_silver, r_pewter, r_champagne, r_bronze = build_wave_r_masks()
 
-    # Multi-scale smooth R field so wood grain (uliran kayu) bends naturally around the 'R'
-    r_blur_1 = np.asarray(r_full.filter(ImageFilter.GaussianBlur(radius=14)), dtype=np.float32) / 255.0
-    r_blur_2 = np.asarray(r_full.filter(ImageFilter.GaussianBlur(radius=38)), dtype=np.float32) / 255.0
-    r_blur_3 = np.asarray(r_full.filter(ImageFilter.GaussianBlur(radius=72)), dtype=np.float32) / 255.0
+    # Multi-scale smooth wave-R field so concentric wood rings flow organically around the emblem
+    r_blur_1 = np.asarray(r_full.filter(ImageFilter.GaussianBlur(radius=12)), dtype=np.float32) / 255.0
+    r_blur_2 = np.asarray(r_full.filter(ImageFilter.GaussianBlur(radius=34)), dtype=np.float32) / 255.0
+    r_blur_3 = np.asarray(r_full.filter(ImageFilter.GaussianBlur(radius=68)), dtype=np.float32) / 255.0
 
-    # --- 1. Rich Classic Walnut Wood Face with organic 'R'-contoured grain ---
-    fx = dx * 0.88 + dy * 0.47
-    fy = -dx * 0.47 + dy * 0.88
-    # Softer, nobler walnut grain frequency (looks like real quarter-sawn walnut, not zebra stripes)
-    rings = np.sqrt((fx * 0.72) ** 2 + (fy * 1.15) ** 2) * 0.048
-    natural_flow = 0.65 * np.sin(fx * 0.019 + 0.3) + 0.40 * np.cos(fy * 0.027 - 0.5)
-    r_contour_bend = 1.9 * r_blur_2 + 1.3 * r_blur_3 + 0.8 * r_blur_1
-    phase = rings + natural_flow + r_contour_bend
+    # --- 1. Rich Classic Walnut Wood Face with subtle concentric growth-ring grain ---
+    fx = dx * 0.90 + dy * 0.44
+    fy = -dx * 0.44 + dy * 0.90
+    ring_warp = 0.55 * np.sin(theta * 2.0 + 0.4) + 0.28 * np.cos(theta * 3.0 - 0.6)
+    rings = (np.sqrt((fx * 0.80) ** 2 + (fy * 1.10) ** 2) * 0.044) + ring_warp * 0.16
+    r_contour_bend = 1.65 * r_blur_2 + 1.15 * r_blur_3 + 0.65 * r_blur_1
+    phase = rings + r_contour_bend
 
-    # Smooth wood cathedral grain curve
     g1 = 0.5 + 0.5 * np.sin(phase * math.pi * 2.0)
-    g2 = 0.5 + 0.5 * np.sin((phase * 2.4 + fy * 0.012) * math.pi * 2.0)
-    # Fine horizontal fibrous wood pores
-    fibers = 0.5 + 0.5 * np.sin(fy * 0.52 + np.sin(fx * 0.04) * 2.2)
-    wood_t = np.clip(0.56 * np.power(g1, 0.85) + 0.28 * g2 + 0.16 * fibers, 0.0, 1.0)
+    g2 = 0.5 + 0.5 * np.sin((phase * 2.3 + fy * 0.011) * math.pi * 2.0)
+    fibers = 0.5 + 0.5 * np.sin(fy * 0.48 + np.sin(fx * 0.036) * 2.0)
+    wood_t = np.clip(0.56 * np.power(g1, 0.86) + 0.28 * g2 + 0.16 * fibers, 0.0, 1.0)
 
-    # Subtle recessed wood-carved halo echoing the 'R' silhouette inside the brown grain
     grain_echo = np.clip(r_blur_2 * (1.0 - r_blur_1), 0.0, 1.0)
     wood_t = np.clip(wood_t * (1.0 - 0.16 * grain_echo), 0.0, 1.0)
 
-    # Classic walnut palette: rich espresso -> warm walnut -> honey-brown highlights
-    w_r = 46.0 + 96.0 * wood_t
-    w_g = 29.0 + 60.0 * wood_t
-    w_b = 18.0 + 35.0 * wood_t
+    w_r = 44.0 + 96.0 * wood_t
+    w_g = 28.0 + 59.0 * wood_t
+    w_b = 17.0 + 34.0 * wood_t
 
-    # Soft studio lighting from top-left + refined dark rim vignette
     light = np.clip(1.14 - 0.44 * ((dx + 85.0) ** 2 + (dy + 95.0) ** 2) / (340.0**2), 0.62, 1.16)
-    vig = np.clip(1.0 - 0.34 * np.power(np.clip(r / 214.0, 0.0, 1.0), 3.2), 0.64, 1.0)
+    vig = np.clip(1.0 - 0.35 * np.power(np.clip(r / 214.0, 0.0, 1.0), 3.1), 0.64, 1.0)
     wood_rgb = np.clip(np.stack([w_r * light * vig, w_g * light * vig, w_b * light * vig], axis=-1), 0, 255)
 
     # --- 2. Machined Brushed-Silver / Pewter Bezel Ring ---
@@ -177,31 +218,43 @@ def render_icon() -> Image.Image:
     canvas.alpha_composite(sh, (0, 4))
     canvas.alpha_composite(base_img, (0, 0))
 
-    # --- 3. Foreground Satin Brushed-Silver 'R' & Warm Champagne Rightward Waves ---
-    r_sh_a = r_full.filter(ImageFilter.GaussianBlur(radius=10)).point(lambda p: int(p * 0.72))
+    # --- 3. Foreground 5-Wave Rightward 'R' Emblem with Soft Recessed Shadow ---
+    r_sh_a = r_full.filter(ImageFilter.GaussianBlur(radius=9)).point(lambda p: int(p * 0.72))
     r_sh = Image.new("RGBA", (SIZE, SIZE), (12, 7, 4, 0))
     r_sh.putalpha(r_sh_a)
-    canvas.alpha_composite(r_sh, (2, 6))
+    canvas.alpha_composite(r_sh, (2, 5))
 
-    # Smooth diagonal satin metallic gradient (no harsh horizontal lines)
-    diag_grad = np.clip(1.0 - ((x - 140.0) * 0.35 + (y - 120.0) * 0.85) / 290.0, 0.0, 1.0)
+    diag_grad = np.clip(1.0 - ((x - 120.0) * 0.35 + (y - 120.0) * 0.85) / 290.0, 0.0, 1.0)
     satin = 0.5 + 0.5 * np.sin((x * 0.14 - y * 0.18))
-    sl = np.clip(174.0 + 66.0 * diag_grad + 4.0 * (satin - 0.5), 156, 246)
-    main_rgba = np.dstack([
-        sl * 1.00,
-        sl * 0.99,
-        sl * 0.96,
-        np.asarray(r_main, dtype=np.float32),
-    ])
-    canvas.alpha_composite(Image.fromarray(np.clip(main_rgba, 0, 255).astype(np.uint8), mode="RGBA"))
 
-    # Warm brushed bronze-champagne gradient for the rightward soundwave ripples
-    wg = np.clip(1.0 - (x - 200.0) / 240.0, 0.0, 1.0)
-    wr = np.clip(198.0 + 36.0 * wg + 3.0 * (satin - 0.5), 174, 240)
-    wgr = np.clip(156.0 + 34.0 * wg + 2.0 * (satin - 0.5), 132, 206)
-    wb = np.clip(108.0 + 28.0 * wg + 2.0 * (satin - 0.5), 88, 162)
-    warm_rgba = np.dstack([wr, wgr, wb, np.asarray(r_warm, dtype=np.float32)])
-    canvas.alpha_composite(Image.fromarray(np.clip(warm_rgba, 0, 255).astype(np.uint8), mode="RGBA"))
+    # Waves 1 & 2: bright brushed silver
+    sl = np.clip(178.0 + 66.0 * diag_grad + 4.0 * (satin - 0.5), 162, 248)
+    canvas.alpha_composite(Image.fromarray(np.clip(np.dstack([
+        sl * 1.00, sl * 0.99, sl * 0.96, np.asarray(r_silver, dtype=np.float32),
+    ]), 0, 255).astype(np.uint8), mode="RGBA"))
+
+    # Wave 3: satin pewter-silver bridging silver -> bronze
+    pw = np.clip(154.0 + 54.0 * diag_grad + 3.0 * (satin - 0.5), 136, 218)
+    canvas.alpha_composite(Image.fromarray(np.clip(np.dstack([
+        pw * 1.03, pw * 0.99, pw * 0.92, np.asarray(r_pewter, dtype=np.float32),
+    ]), 0, 255).astype(np.uint8), mode="RGBA"))
+
+    # Wave 4: warm champagne-bronze
+    wg = np.clip(1.0 - (x - 260.0) / 200.0, 0.0, 1.0)
+    canvas.alpha_composite(Image.fromarray(np.clip(np.dstack([
+        np.clip(206.0 + 30.0 * wg + 3.0 * (satin - 0.5), 182, 240),
+        np.clip(164.0 + 30.0 * wg + 2.0 * (satin - 0.5), 140, 206),
+        np.clip(116.0 + 26.0 * wg + 2.0 * (satin - 0.5), 96, 162),
+        np.asarray(r_champagne, dtype=np.float32),
+    ]), 0, 255).astype(np.uint8), mode="RGBA"))
+
+    # Wave 5: deeper warm bronze pulse
+    canvas.alpha_composite(Image.fromarray(np.clip(np.dstack([
+        np.clip(186.0 + 28.0 * wg + 3.0 * (satin - 0.5), 162, 224),
+        np.clip(138.0 + 26.0 * wg + 2.0 * (satin - 0.5), 116, 180),
+        np.clip(90.0 + 22.0 * wg + 2.0 * (satin - 0.5), 74, 134),
+        np.asarray(r_bronze, dtype=np.float32),
+    ]), 0, 255).astype(np.uint8), mode="RGBA"))
 
     return canvas
 
@@ -213,10 +266,10 @@ def main() -> int:
     img_256 = img.resize((256, 256), Image.Resampling.LANCZOS)
     img_256.save(OUT_ICO, format="ICO", sizes=sizes)
     img_256.save(OUT_WOOD_ICO, format="ICO", sizes=sizes)
+    img_256.save(OUT_WAVE_ICO, format="ICO", sizes=sizes)
     img_256.save(OUT_PNG_256, format="PNG")
-    print(f"ICON_OK {OUT_ICO} ({OUT_ICO.stat().st_size} bytes)")
-    print(f"ICON_OK {OUT_WOOD_ICO} ({OUT_WOOD_ICO.stat().st_size} bytes)")
-    print(f"PNG_OK {OUT_PNG_256} ({OUT_PNG_256.stat().st_size} bytes)")
+    for p in (OUT_ICO, OUT_WOOD_ICO, OUT_WAVE_ICO, OUT_PNG_256):
+        print(f"OUT_OK {p} ({p.stat().st_size} bytes)")
 
     if len(sys.argv) > 1:
         preview = Path(sys.argv[1])
