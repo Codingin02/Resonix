@@ -1,6 +1,7 @@
 ﻿param(
     [ValidateSet('connect','pair')]
-    [string]$Mode = 'connect'
+    [string]$Mode = 'connect',
+    [switch]$MutePhone
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -50,13 +51,15 @@ function Get-Tuning([string]$Ip) {
 function Start-AudioStream([string]$Serial) {
     $ipOnly = ($Serial -split ':')[0]
     $tune = Get-Tuning -Ip $ipOnly
+    $dupArgs = if ($MutePhone) { @('--audio-source=output') } else { @('--audio-source=playback', '--audio-dup') }
+    $spkLabel = if ($MutePhone) { 'speaker HP mati' } else { 'speaker HP tetap nyala' }
     Write-Host ''
     Write-Host '  LIVE  ' -NoNewline -ForegroundColor Green
-    Write-Host "$Serial  ·  $($tune.Label)  ·  $($tune.Buffer) ms" -ForegroundColor Gray
+    Write-Host "$Serial  ·  $($tune.Label)  ·  $($tune.Buffer) ms  ·  $spkLabel" -ForegroundColor Gray
     Write-Host '        Ctrl+C untuk berhenti' -ForegroundColor DarkGray
     Write-Host ''
     $env:SDL_AUDIODRIVER = 'directsound'
-    & $scrcpy -s $Serial --no-window --verbosity=error --audio-codec=opus --audio-bit-rate=128K --audio-buffer=$($tune.Buffer) --audio-output-buffer=$($tune.OutBuffer)
+    & $scrcpy -s $Serial --no-window --verbosity=error @dupArgs --audio-codec=opus --audio-bit-rate=128K --audio-buffer=$($tune.Buffer) --audio-output-buffer=$($tune.OutBuffer)
 }
 
 function Get-MdnsEndpoint {

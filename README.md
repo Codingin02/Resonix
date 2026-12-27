@@ -1,14 +1,24 @@
 # Resonix
 
-Personal Windows audio bridge — phone audio to laptop (Bluetooth & 5 GHz Hotspot/Wi-Fi), laptop audio to phones via QR code, and multi-headset output routing.
+Personal Windows audio bridge with a scrolling interactive CLI (no screen clearing, background modules) — phone audio to laptop (Bluetooth & 5 GHz Hotspot/Wi-Fi), laptop audio to phones via QR code, and multi-headset output routing.
 
 ## Modes
-- **Bluetooth** — native Windows A2DP receiver
-- **Hotspot / Wi-Fi** — auto-detects 5 GHz hotspot (75 ms), 2.4 GHz hotspot (120 ms), or LAN Wi-Fi (250 ms)
-- **Wireless Pairing** — cable-free 6-digit pairing
-- **Laptop → HP (QR)** — live WASAPI loopback audio streamed to one or more phones via WebSocket (`ws://`); scan the terminal QR code and tap Play (zero app install, zero pip dependencies)
-- **Multi-Output** — TWS Bluetooth + wired headset routing via Voicemeeter Potato (A1–A5)
-- **Sound Cleanup** — keep only 1 Output (`out1`) and 1 Input (`in1`) VAIO endpoint via `IPolicyConfig::SetEndpointVisibility`; disable/restore the extra 7+7 channels
+- **`[1]` Bluetooth** — native Windows A2DP receiver
+- **`[2]` Hotspot / Wi-Fi** — auto-detects 5 GHz hotspot (75 ms), 2.4 GHz hotspot (120 ms), or LAN Wi-Fi (250 ms); runs in background with `--audio-source=playback --audio-dup` so the phone speaker stays on (`2 mute` silences phone speaker)
+- **`[3]` Wireless Pairing** — cable-free 6-digit pairing inline
+- **`[4]` Laptop → HP (QR)** — live WASAPI loopback audio streamed to one or more phones via WebSocket (`ws://`); runs in background so the CLI stays interactive (`qr` re-prints QR, `status` shows listeners)
+- **`[5]` Multi-Output** — TWS Bluetooth + wired headset routing via Voicemeeter Potato (A1–A5)
+- **`[6]` Sound Cleanup** — keep only the true main VAIO Output (`out6`, Voicemeeter Input) and Input (`in6`, Voicemeeter Out B1) via `IPolicyConfig::SetEndpointVisibility`; hide the extra 7+7 slots
+- **`[7]` Restore Sound** — restore all 8+8 VAIO endpoints
+
+## CLI Commands
+Type commands continuously in one scrolling terminal (`resonix > `):
+- `1`–`7` run any mode (`2 mute` mutes phone speaker)
+- `qr` re-print active QR code and listener count
+- `status` show active `[2]`, `[4]`, and `[5]` state
+- `stop`, `stop 2`, `stop 4`, `stop all` stop background streams
+- `menu` / `help` re-print commands without clearing history
+- `0` / `exit` stop background streams and quit
 
 ## Measured Latency (Ping Benchmark, 2.4 GHz Ch 10)
 

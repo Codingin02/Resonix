@@ -20,7 +20,7 @@ import time
 import zlib
 from typing import Dict, List, Optional, Tuple
 
-WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC5B5B1"
+WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -719,6 +719,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     };
 
     sock.onerror = () => {
+      setStatus('wait', 'Koneksi gagal, coba lagi...');
       try { sock.close(); } catch (_) {}
     };
   }
@@ -727,6 +728,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     running = true;
     updateIcons();
     setupAudio();
+    if (audioCtx && audioCtx.state === 'suspended') {
+      setStatus('wait', 'Ketuk lagi untuk izinkan audio');
+    }
     requestWakeLock();
     connectWs();
     cancelAnimationFrame(rafId);
@@ -1115,7 +1119,89 @@ def bind_server_socket(preferred_port: int) -> Tuple[socket.socket, int]:
     raise RuntimeError(f"No free port in range {preferred_port}..{preferred_port + 10}")
 
 
+class CastService:
+    """Background HTTP/WS audio cast server reusable by the interactive CLI."""
+
+    def __init__(self, capture_exe: Optional[str], preferred_port: int = 8765) -> None:
+        self.capture_exe = capture_exe
+        self.preferred_port = preferred_port
+        self.hub: Optional[AudioBroadcaster] = None
+        self.srv: Optional[socket.socket] = None
+        self.accept_thread: Optional[threading.Thread] = None
+        self.port: int = 0
+        self.ips: List[Tuple[str, str]] = []
+        self.url: str = ""
+
+    def is_running(self) -> bool:
+        return bool(self.hub and not self.hub.stop_event.is_set() and self.srv)
+
+    def start(self) -> Dict[str, object]:
+        if self.is_running():
+            return self.stats()
+        self.ips = detect_local_ips()
+        self.srv, self.port = bind_server_socket(self.preferred_port)
+        self.srv.settimeout(0.5)
+        primary_ip, primary_label = self.ips[0]
+        self.url = f"http://{primary_ip}:{self.port}"
+        self.hub = AudioBroadcaster(self.capture_exe)
+        cap_thread = threading.Thread(target=self.hub.run_capture_loop, daemon=True)
+        cap_thread.start()
+        for _ in range(24):
+            if self.hub.ready:
+                break
+            time.sleep(0.05)
+
+        def _accept_loop() -> None:
+            hub = self.hub
+            srv = self.srv
+            if not hub or not srv:
+                return
+            while not hub.stop_event.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                t = threading.Thread(target=handle_client, args=(conn, hub), daemon=True)
+                t.start()
+
+        self.accept_thread = threading.Thread(target=_accept_loop, daemon=True)
+        self.accept_thread.start()
+        return self.stats()
+
+    def stats(self) -> Dict[str, object]:
+        hub = self.hub
+        return {
+            "running": self.is_running(),
+            "url": self.url,
+            "ips": self.ips,
+            "port": self.port,
+            "device": hub.device_name if hub else "-",
+            "sampleRate": hub.sample_rate if hub else 48000,
+            "listeners": hub.listener_count() if hub else 0,
+        }
+
+    def stop(self) -> None:
+        if self.hub:
+            self.hub.stop()
+        if self.srv:
+            try:
+                self.srv.close()
+            except OSError:
+                pass
+        if self.accept_thread and self.accept_thread.is_alive():
+            self.accept_thread.join(timeout=1.5)
+        self.srv = None
+        self.hub = None
+        self.accept_thread = None
+
+
 def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
     parser = argparse.ArgumentParser(description="Resonix Laptop -> HP QR audio bridge")
     parser.add_argument("--capture", default=None, help="Path to wasapi_capture.exe")
     parser.add_argument("--port", type=int, default=8765, help="Preferred HTTP/WS port")
