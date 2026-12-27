@@ -604,7 +604,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   .dial-wrap{
     position:relative;
-    width:clamp(228px,64vw,260px);height:clamp(228px,64vw,260px);
+    width:clamp(228px,64vw,264px);height:clamp(228px,64vw,264px);
     flex-shrink:0;
     display:flex;align-items:center;justify-content:center;
   }
@@ -614,7 +614,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   .wood-btn{
     position:relative;z-index:2;
-    width:clamp(148px,41vw,172px);height:auto;
+    width:68%;height:auto;
     border:none;background:transparent;padding:0;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
     -webkit-user-select:none;user-select:none;
@@ -1838,8 +1838,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function drawDial() {
     const w = canvas.width, h = canvas.height;
     const cx = w / 2, cy = h / 2;
-    const baseR = 166;
-    const maxLen = 68;
+    const baseR = 178;
+    const maxLen = 60;
     const specA = getCssVar('--spec-a') || '#cfd3d9';
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
