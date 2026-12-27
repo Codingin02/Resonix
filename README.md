@@ -49,5 +49,13 @@ HP - Saat Lonjakan (Lag)   | █████████████████
 | `[4]` Laptop → HP (QR) | Laptop → Browser HP (`ws://`) | `50 / 90 / 160 ms` | `20 ms` chunks | Stereo PCM `16-bit` |
 | `[5]` Voicemeeter Potato | Laptop → A1–A5 | Delay kabel `120–200 ms` | — | `48 kHz` |
 
+## Device Compatibility
+
+| Perangkat | `[1]` Bluetooth (HP → Laptop) | `[2]`/`[3]` Hotspot/Wi-Fi (HP → Laptop) | `[4]` Laptop → HP (QR) |
+|---|---|---|---|
+| **Samsung (Android)** | Didukung penuh (A2DP) | Didukung penuh (`scrcpy` + `--audio-dup`) | Chrome / Samsung Internet |
+| **Huawei (HarmonyOS / EMUI)** | Didukung penuh (A2DP) | Didukung *(jika ADB/Wireless Debugging aktif)* | Huawei Browser / Petal / Chrome *(fallback `Blob`)* |
+| **iPhone / iPad (iOS)** | Didukung penuh (A2DP) | Tidak didukung *(khusus Android ADB)* | Safari 13–26 *(safe-area, `playsinline`, silent WAV bypass tombol Silent, `audioSession` iOS 17+)* |
+
 ## Design
 Zero background services, zero auto-startup. Private personal utility.

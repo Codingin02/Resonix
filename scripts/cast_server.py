@@ -471,6 +471,11 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#17110d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Resonix">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
 <title>Resonix</title>
 <style>
   :root,
@@ -516,13 +521,15 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  button{touch-action:manipulation}
   body{
+    min-height:100vh;
     min-height:100dvh;
     background:radial-gradient(ellipse at 50% 14%,var(--bg-a) 0%,var(--bg-b) 70%);
     color:var(--ink);
     font-family:Georgia,"Times New Roman",serif;
     display:flex;flex-direction:column;align-items:center;
-    padding:76px 16px 28px;
+    padding:calc(env(safe-area-inset-top,0px) + 76px) 16px calc(env(safe-area-inset-bottom,0px) + 28px);
     transition:background .35s ease,color .25s ease;
     overflow-x:hidden;
   }
@@ -530,13 +537,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   /* ---- Dynamic Island Pop-Up (Spotify-style, morphing pill <-> card) ---- */
   .island-backdrop{
-    position:fixed;inset:0;z-index:40;background:rgba(0,0,0,0.34);
+    position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:40;background:rgba(0,0,0,0.34);
     opacity:0;pointer-events:none;transition:opacity .26s ease;
   }
   .island-backdrop.show{opacity:1;pointer-events:auto}
 
   .island{
-    position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;
+    position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:50;
     width:254px;height:44px;border-radius:24px;
     background:linear-gradient(180deg,#201813 0%,var(--island) 100%);
     border:1px solid var(--island-edge);
@@ -649,7 +656,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     position:relative;width:288px;height:288px;margin:4px auto 12px;
     display:flex;align-items:center;justify-content:center;
   }
-  #spec{position:absolute;inset:0;width:288px;height:288px;display:block}
+  #spec{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:288px;height:288px;display:block}
   .wood-btn{
     position:relative;z-index:2;width:146px;height:146px;border-radius:50%;
     border:none;background:transparent;padding:0;cursor:pointer;
@@ -679,7 +686,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   input[type=range].hifi{
     -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;
-    background:var(--fader-track);border:1px solid var(--line);outline:none;cursor:pointer;
+    background:var(--fader-track);border:1px solid var(--line);outline:none;cursor:pointer;touch-action:pan-x;
   }
   input[type=range].hifi::-webkit-slider-thumb{
     -webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;
@@ -825,6 +832,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   <div id="hintLine" class="hint-line sans"></div>
 </main>
 
+<audio id="keepAlive" playsinline webkit-playsinline loop preload="auto" style="display:none"></audio>
+
 <script>
 (() => {
   /* Build shared Walnut-Wood + Brushed-Silver rightward-wave 'R' medallion SVG */
@@ -922,6 +931,26 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const volVal = document.getElementById('volVal');
   const canvas = document.getElementById('spec');
   const ctx2d = canvas.getContext('2d');
+  const keepAlive = document.getElementById('keepAlive');
+
+  // Tiny 0.5s silent PCM WAV data URI to bypass iOS Silent switch & keep background playback alive
+  (function initSilentWav() {
+    try {
+      const sr = 8000, frames = 4000, dataBytes = frames * 2;
+      const ab = new ArrayBuffer(44 + dataBytes);
+      const dv = new DataView(ab);
+      const ws = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+      ws(0, 'RIFF'); dv.setUint32(4, 36 + dataBytes, true); ws(8, 'WAVE');
+      ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+      dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true);
+      dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+      ws(36, 'data'); dv.setUint32(40, dataBytes, true);
+      const u8 = new Uint8Array(ab);
+      let bin = '';
+      for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+      keepAlive.src = 'data:audio/wav;base64,' + btoa(bin);
+    } catch (_) {}
+  })();
 
   // Dynamic Island elements
   const island = document.getElementById('island');
@@ -1132,9 +1161,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function setupAudio() {
+    try {
+      if (navigator.audioSession && 'type' in navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_) {}
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AC({ latencyHint: 'interactive' });
+      try {
+        audioCtx = new AC({ latencyHint: 'interactive' });
+      } catch (_) {
+        audioCtx = new AC();
+      }
       lowFilter = audioCtx.createBiquadFilter();
       lowFilter.type = 'lowshelf';
       lowFilter.frequency.value = 140;
@@ -1154,16 +1192,31 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
       applyEq(currentEq);
       gainNode.gain.value = muted ? 0 : (Number(vol.value) / 100);
+      audioCtx.onstatechange = () => {
+        if (running && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+          audioCtx.resume().catch(() => {});
+          nextTime = 0;
+        }
+      };
     }
-    if (audioCtx.state === 'suspended') {
+    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
       audioCtx.resume().catch(() => {});
     }
+    // Synchronously unlock iOS/Safari Web Audio with a 1-sample silent buffer
+    try {
+      const uBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 48000);
+      const uSrc = audioCtx.createBufferSource();
+      uSrc.buffer = uBuf;
+      uSrc.connect(audioCtx.destination);
+      uSrc.start(0);
+    } catch (_) {}
     nextTime = 0;
   }
 
   function playPcmChunk(arrayBuf) {
-    if (!audioCtx || !running) return;
-    const pcm = new Int16Array(arrayBuf);
+    if (!audioCtx || !running || !arrayBuf || arrayBuf.byteLength < 4) return;
+    const safeLen = arrayBuf.byteLength - (arrayBuf.byteLength % 4);
+    const pcm = new Int16Array(arrayBuf, 0, safeLen >> 1);
     const frames = pcm.length >> 1;
     if (frames <= 0) return;
 
@@ -1262,6 +1315,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         } catch (_) {}
       } else if (ev.data instanceof ArrayBuffer) {
         playPcmChunk(ev.data);
+      } else if (typeof Blob !== 'undefined' && ev.data instanceof Blob) {
+        ev.data.arrayBuffer().then(playPcmChunk).catch(() => {});
       }
     };
 
@@ -1285,8 +1340,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function start() {
     running = true;
     updatePowerUI();
+    try { keepAlive.play().catch(() => {}); } catch (_) {}
     setupAudio();
-    if (audioCtx && audioCtx.state === 'suspended') {
+    if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
       hintLine.textContent = 'Ketuk sekali lagi jika browser meminta izin suara.';
     }
     requestWakeLock();
@@ -1299,6 +1355,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     running = false;
     clearTimeout(reconnectTimer);
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+    try { keepAlive.pause(); } catch (_) {}
     releaseWakeLock();
     cancelAnimationFrame(rafId);
     smoothBars.fill(0);
@@ -1321,12 +1378,24 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   islClose.addEventListener('click', (e) => { e.stopPropagation(); expandIsland(false); });
   islandBackdrop.addEventListener('click', () => expandIsland(false));
 
-  vol.addEventListener('input', () => setVolume(vol.value));
-  islVol.addEventListener('input', () => setVolume(islVol.value));
+  ['input', 'change'].forEach(evt => {
+    vol.addEventListener(evt, () => setVolume(vol.value));
+    islVol.addEventListener(evt, () => setVolume(islVol.value));
+    delaySlider.addEventListener(evt, () => applyDelay(delaySlider.value));
+  });
   islVolDown.addEventListener('click', () => setVolume(Number(vol.value) - 10));
   islVolUp.addEventListener('click', () => setVolume(Number(vol.value) + 10));
 
-  delaySlider.addEventListener('input', () => applyDelay(delaySlider.value));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && running) {
+      if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+        audioCtx.resume().catch(() => {});
+        nextTime = 0;
+      }
+      try { keepAlive.play().catch(() => {}); } catch (_) {}
+      requestWakeLock();
+    }
+  });
 
   document.querySelectorAll('.eq-btn,.isl-eq').forEach(btn => {
     btn.addEventListener('click', () => applyEq(btn.dataset.eq));
@@ -1356,6 +1425,42 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 </body>
 </html>
 """
+
+
+ICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+    '<defs>'
+    '<radialGradient id="bz" cx="28%" cy="22%" r="78%">'
+    '<stop offset="0%" stop-color="#e9ebee"/><stop offset="42%" stop-color="#9ca0a7"/>'
+    '<stop offset="78%" stop-color="#5d6066"/><stop offset="100%" stop-color="#c9ccd1"/></radialGradient>'
+    '<radialGradient id="wd" cx="34%" cy="28%" r="74%">'
+    '<stop offset="0%" stop-color="#6b472d"/><stop offset="56%" stop-color="#3f2718"/>'
+    '<stop offset="100%" stop-color="#22150d"/></radialGradient>'
+    '<linearGradient id="sl" x1="0%" y1="0%" x2="80%" y2="100%">'
+    '<stop offset="0%" stop-color="#f2f3f5"/><stop offset="58%" stop-color="#cfd3d8"/>'
+    '<stop offset="100%" stop-color="#9fa4ac"/></linearGradient>'
+    '<linearGradient id="br" x1="0%" y1="0%" x2="100%" y2="100%">'
+    '<stop offset="0%" stop-color="#e3be8e"/><stop offset="100%" stop-color="#b47d43"/></linearGradient>'
+    '<clipPath id="cl"><circle cx="100" cy="100" r="82"/></clipPath>'
+    '</defs>'
+    '<circle cx="100" cy="100" r="97" fill="url(#bz)"/>'
+    '<circle cx="100" cy="100" r="84" fill="#170f0a"/>'
+    '<circle cx="100" cy="100" r="82" fill="url(#wd)"/>'
+    '<g clip-path="url(#cl)" fill="none" stroke-linecap="round" opacity="0.46">'
+    '<path d="M12,62 C64,46 112,48 164,74 C178,82 186,92 192,102" stroke="#1f120a" stroke-width="4.2"/>'
+    '<path d="M10,82 C52,66 116,60 156,90 C172,104 176,120 188,136" stroke="#855a3b" stroke-width="2.1"/>'
+    '<path d="M12,106 C58,92 104,88 144,114 C162,126 170,148 186,162" stroke="#1c1009" stroke-width="3.6"/>'
+    '<ellipse cx="100" cy="96" rx="46" ry="38" stroke="#26160c" stroke-width="2.6"/>'
+    '</g>'
+    '<g fill="none" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M62,56 L62,146" stroke="url(#sl)" stroke-width="14.5"/>'
+    '<path d="M62,56 C108,52 132,62 132,82 C132,100 112,108 82,109" stroke="url(#sl)" stroke-width="13.5"/>'
+    '<path d="M92,109 C106,120 120,134 133,147" stroke="url(#sl)" stroke-width="13.5"/>'
+    '<path d="M80,79 C94,73 106,75 113,84" stroke="url(#br)" stroke-width="7.5"/>'
+    '<path d="M137,64 C147,76 148,93 138,106" stroke="url(#br)" stroke-width="7.2"/>'
+    '<path d="M149,73 C156,82 156,92 149,101" stroke="url(#br)" stroke-width="5.0"/>'
+    '</g></svg>'
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1638,15 +1743,22 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             safe_send(hub.config_frame())
 
             def writer() -> None:
+                last_tx = time.monotonic()
                 while not closed.is_set() and not hub.stop_event.is_set():
                     try:
                         item = send_q.get(timeout=0.5)
                     except queue.Empty:
+                        # Keep iOS Safari & Huawei Wi-Fi sockets alive during silent/paused intervals
+                        if time.monotonic() - last_tx >= 18.0:
+                            if not safe_send(ws_frame(0x9, b"rx")):
+                                break
+                            last_tx = time.monotonic()
                         continue
                     if item is None:
                         break
                     if not safe_send(item):
                         break
+                    last_tx = time.monotonic()
                 closed.set()
 
             wt = threading.Thread(target=writer, daemon=True)
@@ -1670,6 +1782,18 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                 except queue.Full:
                     pass
                 hub.remove_client(send_q)
+            return
+
+        if path == "/icon.svg":
+            body = ICON_SVG.encode("utf-8")
+            resp = (
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: image/svg+xml; charset=utf-8\r\n"
+                b"Cache-Control: public, max-age=3600\r\n"
+                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + body
+            )
+            conn.sendall(resp)
             return
 
         if path == "/" or path == "/index.html":
