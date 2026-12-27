@@ -89,6 +89,19 @@ namespace ResonixCapture
         private const ushort WAVE_FORMAT_IEEE_FLOAT = 3;
         private const ushort WAVE_FORMAT_EXTENSIBLE = 0xFFFE;
 
+        // Standard Windows speaker position bitmask flags
+        private const uint SPEAKER_FRONT_LEFT = 0x1;
+        private const uint SPEAKER_FRONT_RIGHT = 0x2;
+        private const uint SPEAKER_FRONT_CENTER = 0x4;
+        private const uint SPEAKER_LOW_FREQUENCY = 0x8;
+        private const uint SPEAKER_BACK_LEFT = 0x10;
+        private const uint SPEAKER_BACK_RIGHT = 0x20;
+        private const uint SPEAKER_FRONT_LEFT_OF_CENTER = 0x40;
+        private const uint SPEAKER_FRONT_RIGHT_OF_CENTER = 0x80;
+        private const uint SPEAKER_BACK_CENTER = 0x100;
+        private const uint SPEAKER_SIDE_LEFT = 0x200;
+        private const uint SPEAKER_SIDE_RIGHT = 0x400;
+
         private static readonly Guid KSDATAFORMAT_SUBTYPE_IEEE_FLOAT = new Guid("00000003-0000-0010-8000-00aa00389b71");
         private static readonly Guid KSDATAFORMAT_SUBTYPE_PCM = new Guid("00000001-0000-0010-8000-00aa00389b71");
         private static readonly Guid IID_IAudioClient = new Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2");
@@ -133,6 +146,79 @@ namespace ResonixCapture
             }
             catch { }
             return "Default Audio";
+        }
+
+        private static unsafe float ReadSample(byte* frame, int ch, bool isFloat, int bytesPerSample)
+        {
+            byte* p = frame + ch * bytesPerSample;
+            if (isFloat && bytesPerSample == 4)
+                return *(float*)p;
+            if (!isFloat && bytesPerSample == 2)
+                return (*(short*)p) * (1.0f / 32768.0f);
+            if (!isFloat && bytesPerSample == 3)
+            {
+                int s = (p[0] << 8) | (p[1] << 16) | (p[2] << 24);
+                return (s >> 8) * (1.0f / 8388608.0f);
+            }
+            if (!isFloat && bytesPerSample == 4)
+                return (*(int*)p) * (1.0f / 2147483648.0f);
+            return 0.0f;
+        }
+
+        private static void ResolveChannelIndices(
+            int channels,
+            uint mask,
+            out int idxFL, out int idxFR, out int idxFC, out int idxLFE,
+            out int idxBL, out int idxBR, out int idxBC,
+            out int idxSL, out int idxSR)
+        {
+            idxFL = idxFR = idxFC = idxLFE = idxBL = idxBR = idxBC = idxSL = idxSR = -1;
+            if (mask != 0)
+            {
+                int pos = 0;
+                uint[] flags = {
+                    SPEAKER_FRONT_LEFT, SPEAKER_FRONT_RIGHT, SPEAKER_FRONT_CENTER,
+                    SPEAKER_LOW_FREQUENCY, SPEAKER_BACK_LEFT, SPEAKER_BACK_RIGHT,
+                    SPEAKER_FRONT_LEFT_OF_CENTER, SPEAKER_FRONT_RIGHT_OF_CENTER,
+                    SPEAKER_BACK_CENTER, SPEAKER_SIDE_LEFT, SPEAKER_SIDE_RIGHT
+                };
+                foreach (uint fl in flags)
+                {
+                    if ((mask & fl) != 0 && pos < channels)
+                    {
+                        if (fl == SPEAKER_FRONT_LEFT) idxFL = pos;
+                        else if (fl == SPEAKER_FRONT_RIGHT) idxFR = pos;
+                        else if (fl == SPEAKER_FRONT_CENTER) idxFC = pos;
+                        else if (fl == SPEAKER_LOW_FREQUENCY) idxLFE = pos;
+                        else if (fl == SPEAKER_BACK_LEFT) idxBL = pos;
+                        else if (fl == SPEAKER_BACK_RIGHT) idxBR = pos;
+                        else if (fl == SPEAKER_BACK_CENTER) idxBC = pos;
+                        else if (fl == SPEAKER_SIDE_LEFT) idxSL = pos;
+                        else if (fl == SPEAKER_SIDE_RIGHT) idxSR = pos;
+                        pos++;
+                    }
+                }
+            }
+            else if (channels >= 4)
+            {
+                // Standard positional fallback (Quad / 5.1 / 7.1)
+                idxFL = 0;
+                idxFR = 1;
+                if (channels == 4)
+                {
+                    idxBL = 2; idxBR = 3;
+                }
+                else if (channels >= 6)
+                {
+                    idxFC = 2; idxLFE = 3; idxBL = 4; idxBR = 5;
+                    if (channels >= 8) { idxSL = 6; idxSR = 7; }
+                }
+            }
+            else
+            {
+                idxFL = 0;
+                idxFR = channels >= 2 ? 1 : 0;
+            }
         }
 
         [MTAThread]
@@ -184,12 +270,14 @@ namespace ResonixCapture
                 ushort blockAlign = *(ushort*)(fmt + 12);
                 ushort bitsPerSample = *(ushort*)(fmt + 14);
                 ushort cbSize = *(ushort*)(fmt + 16);
+                uint channelMask = 0;
 
                 bool isFloat = (formatTag == WAVE_FORMAT_IEEE_FLOAT);
                 bool isPcm = (formatTag == WAVE_FORMAT_PCM);
 
                 if (formatTag == WAVE_FORMAT_EXTENSIBLE && cbSize >= 22)
                 {
+                    channelMask = *(uint*)(fmt + 20);
                     byte[] guidBytes = new byte[16];
                     Marshal.Copy(IntPtr.Add(pMixFormat, 24), guidBytes, 0, 16);
                     Guid subFormat = new Guid(guidBytes);
@@ -210,6 +298,16 @@ namespace ResonixCapture
                     Console.Error.WriteLine("{\"error\":\"Unsupported mix format tag " + formatTag + "\"}");
                     return 1;
                 }
+
+                int idxFL, idxFR, idxFC, idxLFE, idxBL, idxBR, idxBC, idxSL, idxSR;
+                ResolveChannelIndices(
+                    channels, channelMask,
+                    out idxFL, out idxFR, out idxFC, out idxLFE,
+                    out idxBL, out idxBR, out idxBC, out idxSL, out idxSR
+                );
+                bool hasDiscreteRear = (channels >= 4) && (idxBL >= 0 || idxSL >= 0 || idxBC >= 0);
+                int outChannels = hasDiscreteRear ? 4 : 2;
+                int bytesPerFrameOut = outChannels * 4;
 
                 hr = audioClient.Initialize(0, AUDCLNT_STREAMFLAGS_LOOPBACK, 1000000, 0, pMixFormat, IntPtr.Zero);
                 if (hr != 0)
@@ -235,16 +333,17 @@ namespace ResonixCapture
                     return 1;
                 }
 
-                // Native lossless 32-bit float stereo (8 bytes per frame)
                 Console.Error.WriteLine(
                     "{\"device\":\"" + EscapeJson(deviceName) +
                     "\",\"sampleRate\":" + sampleRate +
-                    ",\"channels\":2,\"bitsPerSample\":32,\"format\":\"f32\"}"
+                    ",\"channels\":" + outChannels +
+                    ",\"sourceChannels\":" + channels +
+                    ",\"bitsPerSample\":32,\"format\":\"f32\"}"
                 );
                 Console.Error.Flush();
 
                 Stream stdout = Console.OpenStandardOutput();
-                byte[] outBuf = new byte[4096 * 8];
+                byte[] outBuf = new byte[4096 * bytesPerFrameOut];
                 int lastCheckTick = Environment.TickCount;
                 int bytesPerSample = bitsPerSample / 8;
 
@@ -294,7 +393,7 @@ namespace ResonixCapture
 
                         try
                         {
-                            int outBytes = (int)numFrames * 8;
+                            int outBytes = (int)numFrames * bytesPerFrameOut;
                             if (outBytes > outBuf.Length)
                                 outBuf = new byte[outBytes];
 
@@ -308,62 +407,43 @@ namespace ResonixCapture
                                 fixed (byte* dstBase = outBuf)
                                 {
                                     float* dst = (float*)dstBase;
-                                    if (isFloat && bytesPerSample == 4)
+                                    if (outChannels == 2)
                                     {
-                                        for (uint f = 0; f < numFrames; f++)
-                                        {
-                                            float* frame = (float*)(src + f * blockAlign);
-                                            float l = frame[0];
-                                            float r = channels >= 2 ? frame[1] : l;
-                                            dst[f * 2] = l;
-                                            dst[f * 2 + 1] = r;
-                                        }
-                                    }
-                                    else if (isPcm && bytesPerSample == 2)
-                                    {
-                                        const float inv16 = 1.0f / 32768.0f;
-                                        for (uint f = 0; f < numFrames; f++)
-                                        {
-                                            short* frame = (short*)(src + f * blockAlign);
-                                            float l = frame[0] * inv16;
-                                            float r = channels >= 2 ? frame[1] * inv16 : l;
-                                            dst[f * 2] = l;
-                                            dst[f * 2 + 1] = r;
-                                        }
-                                    }
-                                    else if (isPcm && bytesPerSample == 3)
-                                    {
-                                        const float inv24 = 1.0f / 8388608.0f;
                                         for (uint f = 0; f < numFrames; f++)
                                         {
                                             byte* frame = src + f * blockAlign;
-                                            int sl = (frame[0] << 8) | (frame[1] << 16) | (frame[2] << 24);
-                                            float l = (sl >> 8) * inv24;
-                                            float r = l;
-                                            if (channels >= 2)
-                                            {
-                                                int sr = (frame[3] << 8) | (frame[4] << 16) | (frame[5] << 24);
-                                                r = (sr >> 8) * inv24;
-                                            }
-                                            dst[f * 2] = l;
-                                            dst[f * 2 + 1] = r;
-                                        }
-                                    }
-                                    else if (isPcm && bytesPerSample == 4)
-                                    {
-                                        const float inv32 = 1.0f / 2147483648.0f;
-                                        for (uint f = 0; f < numFrames; f++)
-                                        {
-                                            int* frame = (int*)(src + f * blockAlign);
-                                            float l = frame[0] * inv32;
-                                            float r = channels >= 2 ? frame[1] * inv32 : l;
+                                            float l = ReadSample(frame, idxFL >= 0 ? idxFL : 0, isFloat, bytesPerSample);
+                                            float r = idxFR >= 0 ? ReadSample(frame, idxFR, isFloat, bytesPerSample) : l;
                                             dst[f * 2] = l;
                                             dst[f * 2 + 1] = r;
                                         }
                                     }
                                     else
                                     {
-                                        Array.Clear(outBuf, 0, outBytes);
+                                        for (uint f = 0; f < numFrames; f++)
+                                        {
+                                            byte* frame = src + f * blockAlign;
+                                            float fl = idxFL >= 0 ? ReadSample(frame, idxFL, isFloat, bytesPerSample) : 0.0f;
+                                            float fr = idxFR >= 0 ? ReadSample(frame, idxFR, isFloat, bytesPerSample) : fl;
+                                            float fc = idxFC >= 0 ? ReadSample(frame, idxFC, isFloat, bytesPerSample) : 0.0f;
+                                            float lfe = idxLFE >= 0 ? ReadSample(frame, idxLFE, isFloat, bytesPerSample) : 0.0f;
+                                            float bl = idxBL >= 0 ? ReadSample(frame, idxBL, isFloat, bytesPerSample) : 0.0f;
+                                            float br = idxBR >= 0 ? ReadSample(frame, idxBR, isFloat, bytesPerSample) : bl;
+                                            float bc = idxBC >= 0 ? ReadSample(frame, idxBC, isFloat, bytesPerSample) : 0.0f;
+                                            float sl = idxSL >= 0 ? ReadSample(frame, idxSL, isFloat, bytesPerSample) : 0.0f;
+                                            float sr = idxSR >= 0 ? ReadSample(frame, idxSR, isFloat, bytesPerSample) : sl;
+
+                                            // Discrete Quadraphonic [FL, FR, RL, RR] mapping preserving rear footsteps
+                                            float oFL = fl + 0.707f * fc + 0.35f * lfe + 0.42f * sl;
+                                            float oFR = fr + 0.707f * fc + 0.35f * lfe + 0.42f * sr;
+                                            float oRL = bl + 0.65f * sl + 0.707f * bc + 0.25f * lfe;
+                                            float oRR = br + 0.65f * sr + 0.707f * bc + 0.25f * lfe;
+
+                                            dst[f * 4 + 0] = oFL;
+                                            dst[f * 4 + 1] = oFR;
+                                            dst[f * 4 + 2] = oRL;
+                                            dst[f * 4 + 3] = oRR;
+                                        }
                                     }
                                 }
                             }
