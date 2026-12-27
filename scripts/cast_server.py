@@ -989,56 +989,35 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
 <script>
 (() => {
-  const WAVE_PATHS = [
-    { d: 'M67.5,63 C82,86 82,114 67.5,137', g: 'sl', w: 6.6 },
-    { d: 'M104,66 C129.5,63 136.5,78.5 128.5,91 C124,97 114,98.5 107,98.5', g: 'sl', w: 6.4 },
-    { d: 'M106.5,107 C116,112 123,122 130.5,135.5', g: 'pw', w: 6.2 },
-  ];
-
   function medallionInner(uid) {
-    const sh = WAVE_PATHS.map(p => '<path d="' + p.d + '" stroke-width="' + (p.w + 0.6).toFixed(1) + '"/>').join('')
-      + '<circle cx="90.5" cy="84.5" r="4.2" fill="#140b06" stroke="none"/>'
-      + '<polygon points="87.0,109.5 97.5,126.5 82.5,116.5 87.5,115.2" fill="#140b06" stroke="none"/>';
-    const fg = WAVE_PATHS.map(p => '<path d="' + p.d + '" stroke="url(#' + p.g + uid + ')" stroke-width="' + p.w.toFixed(1) + '"/>').join('')
-      + '<circle cx="90.5" cy="84.5" r="4.2" fill="url(#ch' + uid + ')" stroke="none"/>'
-      + '<polygon points="87.0,109.5 97.5,126.5 82.5,116.5 87.5,115.2" fill="url(#ch' + uid + ')" stroke="none"/>';
     return (
       '<defs>' +
         '<radialGradient id="bz' + uid + '" cx="28%" cy="22%" r="78%">' +
-          '<stop offset="0%" stop-color="#e9ebee"/><stop offset="42%" stop-color="#9ca0a7"/>' +
-          '<stop offset="78%" stop-color="#5d6066"/><stop offset="100%" stop-color="#c9ccd1"/>' +
+          '<stop offset="0%" stop-color="#e5e8ec"/><stop offset="44%" stop-color="#969ba3"/>' +
+          '<stop offset="80%" stop-color="#53575f"/><stop offset="100%" stop-color="#c3c7ce"/>' +
         '</radialGradient>' +
-        '<radialGradient id="wd' + uid + '" cx="34%" cy="28%" r="74%">' +
-          '<stop offset="0%" stop-color="#6b472d"/><stop offset="56%" stop-color="#3f2718"/>' +
-          '<stop offset="100%" stop-color="#22150d"/>' +
+        '<radialGradient id="ob' + uid + '" cx="38%" cy="30%" r="76%">' +
+          '<stop offset="0%" stop-color="#2c2724"/><stop offset="48%" stop-color="#1c1d21"/>' +
+          '<stop offset="100%" stop-color="#111215"/>' +
         '</radialGradient>' +
         '<linearGradient id="sl' + uid + '" x1="0%" y1="0%" x2="80%" y2="100%">' +
-          '<stop offset="0%" stop-color="#f2f3f5"/><stop offset="58%" stop-color="#cfd3d8"/>' +
-          '<stop offset="100%" stop-color="#9fa4ac"/>' +
+          '<stop offset="0%" stop-color="#f2f4f7"/><stop offset="58%" stop-color="#cfd4db"/>' +
+          '<stop offset="100%" stop-color="#9ca2ac"/>' +
         '</linearGradient>' +
-        '<linearGradient id="pw' + uid + '" x1="0%" y1="0%" x2="80%" y2="100%">' +
-          '<stop offset="0%" stop-color="#d8d4cc"/><stop offset="100%" stop-color="#9e9990"/>' +
+        '<linearGradient id="am' + uid + '" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '<stop offset="0%" stop-color="#f4bc62"/><stop offset="100%" stop-color="#d8883c"/>' +
         '</linearGradient>' +
-        '<linearGradient id="ch' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-          '<stop offset="0%" stop-color="#e6c496"/><stop offset="100%" stop-color="#b9864e"/>' +
-        '</linearGradient>' +
-        '<linearGradient id="br' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-          '<stop offset="0%" stop-color="#d2a06c"/><stop offset="100%" stop-color="#9e6d3d"/>' +
-        '</linearGradient>' +
-        '<clipPath id="cl' + uid + '"><circle cx="100" cy="100" r="82"/></clipPath>' +
       '</defs>' +
       '<circle cx="100" cy="100" r="97" fill="url(#bz' + uid + ')"/>' +
-      '<circle cx="100" cy="100" r="84" fill="#170f0a"/>' +
-      '<circle cx="100" cy="100" r="82" fill="url(#wd' + uid + ')"/>' +
-      '<g clip-path="url(#cl' + uid + ')" fill="none" stroke-linecap="round" opacity="0.44">' +
-        '<ellipse cx="96" cy="96" rx="68" ry="62" stroke="#1e1109" stroke-width="3.6"/>' +
-        '<ellipse cx="96" cy="96" rx="54" ry="49" stroke="#855a3b" stroke-width="2.1"/>' +
-        '<ellipse cx="96" cy="96" rx="40" ry="36" stroke="#1c1009" stroke-width="3.0"/>' +
-        '<ellipse cx="96" cy="96" rx="26" ry="23" stroke="#7f5639" stroke-width="1.8"/>' +
-        '<ellipse cx="96" cy="96" rx="13" ry="11" stroke="#1f120a" stroke-width="2.0"/>' +
-      '</g>' +
-      '<g transform="translate(1.4,2.6)" fill="none" stroke="#140b06" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">' + sh + '</g>' +
-      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' + fg + '</g>'
+      '<circle cx="100" cy="100" r="88" fill="#101114"/>' +
+      '<circle cx="100" cy="100" r="86" fill="url(#ob' + uid + ')"/>' +
+      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M56.6,145.0 A62.5,62.5 0 0,1 56.6,55.0" stroke="url(#sl' + uid + ')" stroke-width="8.8"/>' +
+        '<path d="M66.6,130.1 A45,45 0 0,1 66.6,69.9" stroke="url(#sl' + uid + ')" stroke-width="7.8"/>' +
+        '<path d="M133.4,69.9 A45,45 0 0,1 133.4,130.1" stroke="url(#sl' + uid + ')" stroke-width="7.8"/>' +
+        '<path d="M143.4,55.0 A62.5,62.5 0 0,1 143.4,145.0" stroke="url(#sl' + uid + ')" stroke-width="8.8"/>' +
+        '<path d="M71,100 L81,100 L90.5,69 L100,131 L109.5,78 L118.5,100 L129,100" stroke="url(#am' + uid + ')" stroke-width="8.8"/>' +
+      '</g>'
     );
   }
   document.getElementById('mainLogo').innerHTML = medallionInner('m');
@@ -2369,7 +2348,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
 
 ICON_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="bz" cx="28%" cy="22%" r="78%"><stop offset="0%" stop-color="#e9ebee"/><stop offset="42%" stop-color="#9ca0a7"/><stop offset="78%" stop-color="#5d6066"/><stop offset="100%" stop-color="#c9ccd1"/></radialGradient><radialGradient id="wd" cx="34%" cy="28%" r="74%"><stop offset="0%" stop-color="#6b472d"/><stop offset="56%" stop-color="#3f2718"/><stop offset="100%" stop-color="#22150d"/></radialGradient><linearGradient id="sl" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#f2f3f5"/><stop offset="58%" stop-color="#cfd3d8"/><stop offset="100%" stop-color="#9fa4ac"/></linearGradient><linearGradient id="pw" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#d8d4cc"/><stop offset="100%" stop-color="#9e9990"/></linearGradient><linearGradient id="ch" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#e6c496"/><stop offset="100%" stop-color="#b9864e"/></linearGradient><linearGradient id="br" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#d2a06c"/><stop offset="100%" stop-color="#9e6d3d"/></linearGradient><clipPath id="cl"><circle cx="100" cy="100" r="82"/></clipPath></defs><circle cx="100" cy="100" r="97" fill="url(#bz)"/><circle cx="100" cy="100" r="84" fill="#170f0a"/><circle cx="100" cy="100" r="82" fill="url(#wd)"/><g clip-path="url(#cl)" fill="none" stroke-linecap="round" opacity="0.44"><ellipse cx="96" cy="96" rx="68" ry="62" stroke="#1e1109" stroke-width="3.6"/><ellipse cx="96" cy="96" rx="54" ry="49" stroke="#855a3b" stroke-width="2.1"/><ellipse cx="96" cy="96" rx="40" ry="36" stroke="#1c1009" stroke-width="3.0"/><ellipse cx="96" cy="96" rx="26" ry="23" stroke="#7f5639" stroke-width="1.8"/></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M67.5,63 C82,86 82,114 67.5,137" stroke="url(#sl)" stroke-width="6.6"/><path d="M104,66 C129.5,63 136.5,78.5 128.5,91 C124,97 114,98.5 107,98.5" stroke="url(#sl)" stroke-width="6.4"/><path d="M106.5,107 C116,112 123,122 130.5,135.5" stroke="url(#pw)" stroke-width="6.2"/><circle cx="90.5" cy="84.5" r="4.2" fill="url(#ch)" stroke="none"/><polygon points="87.0,109.5 97.5,126.5 82.5,116.5 87.5,115.2" fill="url(#ch)" stroke="none"/></g></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="bz" cx="28%" cy="22%" r="78%"><stop offset="0%" stop-color="#e5e8ec"/><stop offset="44%" stop-color="#969ba3"/><stop offset="80%" stop-color="#53575f"/><stop offset="100%" stop-color="#c3c7ce"/></radialGradient><radialGradient id="ob" cx="38%" cy="30%" r="76%"><stop offset="0%" stop-color="#2c2724"/><stop offset="48%" stop-color="#1c1d21"/><stop offset="100%" stop-color="#111215"/></radialGradient><linearGradient id="sl" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#f2f4f7"/><stop offset="58%" stop-color="#cfd4db"/><stop offset="100%" stop-color="#9ca2ac"/></linearGradient><linearGradient id="am" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f4bc62"/><stop offset="100%" stop-color="#d8883c"/></linearGradient></defs><circle cx="100" cy="100" r="97" fill="url(#bz)"/><circle cx="100" cy="100" r="88" fill="#101114"/><circle cx="100" cy="100" r="86" fill="url(#ob)"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M56.6,145.0 A62.5,62.5 0 0,1 56.6,55.0" stroke="url(#sl)" stroke-width="8.8"/><path d="M66.6,130.1 A45,45 0 0,1 66.6,69.9" stroke="url(#sl)" stroke-width="7.8"/><path d="M133.4,69.9 A45,45 0 0,1 133.4,130.1" stroke="url(#sl)" stroke-width="7.8"/><path d="M143.4,55.0 A62.5,62.5 0 0,1 143.4,145.0" stroke="url(#sl)" stroke-width="8.8"/><path d="M71,100 L81,100 L90.5,69 L100,131 L109.5,78 L118.5,100 L129,100" stroke="url(#am)" stroke-width="8.8"/></g></svg>'
 )
 
 
