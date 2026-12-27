@@ -135,13 +135,6 @@ namespace ResonixCapture
             return "Default Audio";
         }
 
-        private static short ClampToInt16(float sample)
-        {
-            if (sample > 1.0f) sample = 1.0f;
-            else if (sample < -1.0f) sample = -1.0f;
-            return (short)(sample * 32767.0f);
-        }
-
         [MTAThread]
         private static unsafe int Main(string[] args)
         {
@@ -242,15 +235,16 @@ namespace ResonixCapture
                     return 1;
                 }
 
+                // Native lossless 32-bit float stereo (8 bytes per frame)
                 Console.Error.WriteLine(
                     "{\"device\":\"" + EscapeJson(deviceName) +
                     "\",\"sampleRate\":" + sampleRate +
-                    ",\"channels\":2,\"bitsPerSample\":16}"
+                    ",\"channels\":2,\"bitsPerSample\":32,\"format\":\"f32\"}"
                 );
                 Console.Error.Flush();
 
                 Stream stdout = Console.OpenStandardOutput();
-                byte[] outBuf = new byte[4096 * 4];
+                byte[] outBuf = new byte[4096 * 8];
                 int lastCheckTick = Environment.TickCount;
                 int bytesPerSample = bitsPerSample / 8;
 
@@ -280,7 +274,7 @@ namespace ResonixCapture
                             }
                             catch { }
                         }
-                        Thread.Sleep(8);
+                        Thread.Sleep(5);
                         continue;
                     }
 
@@ -300,7 +294,7 @@ namespace ResonixCapture
 
                         try
                         {
-                            int outBytes = (int)numFrames * 4;
+                            int outBytes = (int)numFrames * 8;
                             if (outBytes > outBuf.Length)
                                 outBuf = new byte[outBytes];
 
@@ -313,47 +307,56 @@ namespace ResonixCapture
                                 byte* src = (byte*)pData.ToPointer();
                                 fixed (byte* dstBase = outBuf)
                                 {
-                                    short* dst = (short*)dstBase;
+                                    float* dst = (float*)dstBase;
                                     if (isFloat && bytesPerSample == 4)
                                     {
                                         for (uint f = 0; f < numFrames; f++)
                                         {
                                             float* frame = (float*)(src + f * blockAlign);
-                                            short l = ClampToInt16(frame[0]);
-                                            short r = channels >= 2 ? ClampToInt16(frame[1]) : l;
+                                            float l = frame[0];
+                                            float r = channels >= 2 ? frame[1] : l;
                                             dst[f * 2] = l;
                                             dst[f * 2 + 1] = r;
                                         }
                                     }
                                     else if (isPcm && bytesPerSample == 2)
                                     {
+                                        const float inv16 = 1.0f / 32768.0f;
                                         for (uint f = 0; f < numFrames; f++)
                                         {
                                             short* frame = (short*)(src + f * blockAlign);
-                                            short l = frame[0];
-                                            short r = channels >= 2 ? frame[1] : l;
+                                            float l = frame[0] * inv16;
+                                            float r = channels >= 2 ? frame[1] * inv16 : l;
                                             dst[f * 2] = l;
                                             dst[f * 2 + 1] = r;
                                         }
                                     }
                                     else if (isPcm && bytesPerSample == 3)
                                     {
+                                        const float inv24 = 1.0f / 8388608.0f;
                                         for (uint f = 0; f < numFrames; f++)
                                         {
                                             byte* frame = src + f * blockAlign;
-                                            short l = (short)((frame[1]) | (frame[2] << 8));
-                                            short r = channels >= 2 ? (short)((frame[4]) | (frame[5] << 8)) : l;
+                                            int sl = (frame[0] << 8) | (frame[1] << 16) | (frame[2] << 24);
+                                            float l = (sl >> 8) * inv24;
+                                            float r = l;
+                                            if (channels >= 2)
+                                            {
+                                                int sr = (frame[3] << 8) | (frame[4] << 16) | (frame[5] << 24);
+                                                r = (sr >> 8) * inv24;
+                                            }
                                             dst[f * 2] = l;
                                             dst[f * 2 + 1] = r;
                                         }
                                     }
                                     else if (isPcm && bytesPerSample == 4)
                                     {
+                                        const float inv32 = 1.0f / 2147483648.0f;
                                         for (uint f = 0; f < numFrames; f++)
                                         {
                                             int* frame = (int*)(src + f * blockAlign);
-                                            short l = (short)(frame[0] >> 16);
-                                            short r = channels >= 2 ? (short)(frame[1] >> 16) : l;
+                                            float l = frame[0] * inv32;
+                                            float r = channels >= 2 ? frame[1] * inv32 : l;
                                             dst[f * 2] = l;
                                             dst[f * 2 + 1] = r;
                                         }

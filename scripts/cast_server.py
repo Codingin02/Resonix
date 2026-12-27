@@ -474,147 +474,63 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Resonix">
-<link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
 <title>Resonix</title>
 <style>
   :root,
   [data-theme="walnut"]{
     --bg-a:#261a12;--bg-b:#120d0a;
     --deck:#1a130e;--deck-2:#241a13;--wood-trim:#5c3d26;
-    --bezel:#8f939a;--line:rgba(207,211,217,0.14);--line-strong:rgba(199,146,86,0.42);
-    --ink:#ebe7df;--muted:#9e958a;--silver:#cfd3d9;--silver-hi:#eceef1;--bronze:#c79256;
+    --line:rgba(207,211,217,0.14);--line-strong:rgba(199,146,86,0.48);
+    --ink:#ebe7df;--muted:#9e958a;--silver-hi:#eceef1;--bronze:#c79256;
     --live:#6fa87a;--wait:#c79256;--off:#72695f;
-    --island:#15110e;--island-edge:rgba(207,211,217,0.20);
     --spec-a:#cfd3d9;--spec-b:#c79256;--shadow:rgba(0,0,0,0.58);
     --fader-track:#0e0a07;--chip:#211812;
   }
   [data-theme="mahogany"]{
     --bg-a:#2c1714;--bg-b:#120908;
     --deck:#1c100e;--deck-2:#291613;--wood-trim:#6a3228;
-    --bezel:#9a9591;--line:rgba(218,205,198,0.14);--line-strong:rgba(206,142,96,0.44);
-    --ink:#f0e6de;--muted:#a49087;--silver:#d4ccc6;--silver-hi:#f2ece7;--bronze:#ce8e60;
+    --line:rgba(218,205,198,0.14);--line-strong:rgba(206,142,96,0.48);
+    --ink:#f0e6de;--muted:#a49087;--silver-hi:#f2ece7;--bronze:#ce8e60;
     --live:#76ad82;--wait:#ce8e60;--off:#77645e;
-    --island:#170d0b;--island-edge:rgba(218,205,198,0.20);
     --spec-a:#d4ccc6;--spec-b:#ce8e60;--shadow:rgba(0,0,0,0.62);
     --fader-track:#100807;--chip:#241411;
   }
   [data-theme="marantz"]{
     --bg-a:#d9cfc0;--bg-b:#bfb29e;
     --deck:#e8e1d5;--deck-2:#dcd3c3;--wood-trim:#5e3e27;
-    --bezel:#6b6862;--line:rgba(52,38,26,0.14);--line-strong:rgba(138,94,50,0.48);
-    --ink:#261c14;--muted:#685b4c;--silver:#525458;--silver-hi:#2a2520;--bronze:#9c6b36;
+    --line:rgba(52,38,26,0.15);--line-strong:rgba(138,94,50,0.52);
+    --ink:#261c14;--muted:#685b4c;--silver-hi:#261c14;--bronze:#9c6b36;
     --live:#4b7d57;--wait:#9c6b36;--off:#8c8071;
-    --island:#201711;--island-edge:rgba(232,225,213,0.24);
     --spec-a:#5b5e63;--spec-b:#9c6b36;--shadow:rgba(38,26,15,0.28);
     --fader-track:#c7bba8;--chip:#dfd7c9;
   }
   [data-theme="graphite"]{
     --bg-a:#26282d;--bg-b:#111215;
     --deck:#17181b;--deck-2:#202226;--wood-trim:#6f4b30;
-    --bezel:#9aa0a6;--line:rgba(220,224,230,0.13);--line-strong:rgba(195,148,96,0.42);
-    --ink:#eceef0;--muted:#90969e;--silver:#cfd4da;--silver-hi:#f2f4f6;--bronze:#c39460;
+    --line:rgba(220,224,230,0.13);--line-strong:rgba(195,148,96,0.46);
+    --ink:#eceef0;--muted:#90969e;--silver-hi:#f2f4f6;--bronze:#c39460;
     --live:#6fa87a;--wait:#c39460;--off:#686e77;
-    --island:#131417;--island-edge:rgba(220,224,230,0.18);
     --spec-a:#cfd4da;--spec-b:#c39460;--shadow:rgba(0,0,0,0.62);
     --fader-track:#0d0e10;--chip:#1d1f23;
   }
 
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
-  button{touch-action:manipulation}
+  button{touch-action:manipulation;font-family:inherit}
   body{
     min-height:100vh;
     min-height:100dvh;
-    background:radial-gradient(ellipse at 50% 14%,var(--bg-a) 0%,var(--bg-b) 70%);
+    background:radial-gradient(ellipse at 50% 12%,var(--bg-a) 0%,var(--bg-b) 72%);
     color:var(--ink);
     font-family:Georgia,"Times New Roman",serif;
     display:flex;flex-direction:column;align-items:center;
-    padding:calc(env(safe-area-inset-top,0px) + 76px) 16px calc(env(safe-area-inset-bottom,0px) + 28px);
-    transition:background .35s ease,color .25s ease;
+    padding:calc(env(safe-area-inset-top,0px) + 18px) 14px calc(env(safe-area-inset-bottom,0px) + 24px);
+    transition:background .3s ease,color .25s ease;
     overflow-x:hidden;
   }
   .sans{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 
-  /* ---- Dynamic Island Pop-Up (Spotify-style, morphing pill <-> card) ---- */
-  .island-backdrop{
-    position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:40;background:rgba(0,0,0,0.34);
-    opacity:0;pointer-events:none;transition:opacity .26s ease;
-  }
-  .island-backdrop.show{opacity:1;pointer-events:auto}
-
-  .island{
-    position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:50;
-    width:254px;height:44px;border-radius:24px;
-    background:linear-gradient(180deg,#201813 0%,var(--island) 100%);
-    border:1px solid var(--island-edge);
-    box-shadow:0 12px 32px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,255,255,0.08);
-    color:#ede9e2;overflow:hidden;
-    transition:width .36s cubic-bezier(.32,.72,0,1),height .36s cubic-bezier(.32,.72,0,1),border-radius .36s cubic-bezier(.32,.72,0,1),box-shadow .3s ease;
-    cursor:pointer;
-  }
-  .island.expanded{
-    width:min(368px,calc(100vw - 24px));
-    height:236px;
-    border-radius:26px;
-    box-shadow:0 24px 60px rgba(0,0,0,0.68),inset 0 1px 0 rgba(255,255,255,0.10);
-    cursor:default;
-  }
-  .island-mini{
-    height:44px;padding:0 13px 0 8px;
-    display:flex;align-items:center;gap:10px;
-    transition:opacity .18s ease;
-  }
-  .island.expanded .island-mini{opacity:0;pointer-events:none;position:absolute;inset:0 0 auto 0}
-  .island-logo-sm{width:28px;height:28px;flex-shrink:0;border-radius:50%;transition:transform .3s ease}
-  .island-logo-sm.pulse{animation:softPulse 2.4s ease-in-out infinite}
-  @keyframes softPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-  .island-mini-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
-  .island-mini-title{font-size:12px;font-weight:600;letter-spacing:.04em;color:#f0ece5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .island-mini-sub{font-size:10px;color:#a59a8d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mini-eq{display:flex;align-items:flex-end;gap:2px;height:14px;width:16px;flex-shrink:0}
-  .mini-eq span{width:2.5px;height:4px;border-radius:2px;background:linear-gradient(180deg,#d8dce2,#c79256);transition:height .1s linear}
-
-  .island-full{
-    opacity:0;pointer-events:none;padding:15px 16px 14px;
-    display:flex;flex-direction:column;gap:12px;height:100%;
-    transition:opacity .22s ease .10s;
-  }
-  .island.expanded .island-full{opacity:1;pointer-events:auto}
-  .isl-head{display:flex;align-items:center;gap:10px}
-  .isl-meta{flex:1;min-width:0}
-  .isl-title{font-size:13px;font-weight:600;color:#f2eee7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .isl-sub{font-size:11px;color:#9d9387;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-  .isl-close{
-    width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.14);
-    background:rgba(255,255,255,0.05);color:#d7d9dd;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;
-  }
-  .isl-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .isl-btn{
-    height:34px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);
-    background:#261d17;color:#e7e2da;font-size:12px;font-weight:600;letter-spacing:.04em;
-    cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .16s ease;
-  }
-  .isl-btn.on{background:linear-gradient(180deg,#8b603b,#5e3d22);border-color:#c79256;color:#fff8ee}
-  .isl-btn.muted{background:#342622;border-color:#a56f59;color:#f2d2c6}
-  .isl-vol-row{display:flex;align-items:center;gap:8px}
-  .isl-step{
-    width:26px;height:26px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);
-    background:#231b15;color:#e2ddd4;font-size:15px;line-height:1;cursor:pointer;
-  }
-  .isl-vol-val{font-size:11px;color:#d6d0c7;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
-  .isl-eq-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-  .isl-eq{
-    height:26px;border-radius:8px;border:1px solid rgba(255,255,255,0.11);
-    background:#1f1813;color:#9d9387;font-size:11px;cursor:pointer;transition:all .14s;
-  }
-  .isl-eq.on{border-color:#c79256;color:#f3e5d2;background:rgba(199,146,86,0.20)}
-  .isl-foot{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#968b7f;padding-top:2px;border-top:1px solid rgba(255,255,255,0.08)}
-  .isl-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--off);margin-right:5px;vertical-align:middle}
-  .isl-dot.live{background:var(--live);box-shadow:0 0 8px var(--live)}
-  .isl-dot.wait{background:var(--wait)}
-
-  /* ---- Main Classic Hi-Fi Deck ---- */
   .deck{
     width:100%;max-width:404px;
     background:linear-gradient(180deg,var(--deck-2) 0%,var(--deck) 100%);
@@ -622,67 +538,54 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     border-top:3px solid var(--wood-trim);
     border-bottom:3px solid var(--wood-trim);
     border-radius:22px;
-    padding:20px 20px 18px;
+    padding:18px 18px 16px;
     box-shadow:0 24px 56px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.08);
-    transition:background .3s ease,border-color .3s ease,box-shadow .3s ease;
   }
   .deck-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-  .brand-wrap{display:flex;flex-direction:column}
-  .brand{font-size:19px;font-weight:700;letter-spacing:.18em;color:var(--silver-hi)}
-  .brand-sub{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--bronze);margin-top:2px}
+  .brand{font-size:19px;font-weight:700;letter-spacing:.20em;color:var(--silver-hi)}
   .status-pill{
-    display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+    display:flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
     background:var(--chip);border:1px solid var(--line);font-size:11px;color:var(--muted);
   }
   .dot{width:7px;height:7px;border-radius:50%;background:var(--off)}
   .dot.live{background:var(--live);box-shadow:0 0 8px var(--live)}
   .dot.wait{background:var(--wait)}
 
-  /* Classic finish selector */
-  .themes{
-    display:flex;align-items:center;gap:6px;justify-content:center;
-    padding:6px 0 4px;margin-bottom:4px;
-  }
+  .themes{display:flex;align-items:center;gap:5px;justify-content:center;margin-bottom:4px;flex-wrap:wrap}
   .th-btn{
     display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
     border:1px solid var(--line);background:transparent;color:var(--muted);
-    font-size:10px;letter-spacing:.06em;cursor:pointer;transition:all .16s ease;
+    font-size:10px;letter-spacing:.05em;cursor:pointer;transition:all .15s ease;
   }
   .th-btn.on{border-color:var(--line-strong);color:var(--ink);background:var(--chip)}
   .swatch{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,0.28)}
 
-  /* Circular 360° Spectrum + Round Wooden R Button */
   .dial-stage{
-    position:relative;width:288px;height:288px;margin:4px auto 12px;
+    position:relative;width:264px;height:264px;margin:2px auto 12px;
     display:flex;align-items:center;justify-content:center;
   }
-  #spec{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:288px;height:288px;display:block}
+  #spec{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:264px;height:264px;display:block}
   .wood-btn{
-    position:relative;z-index:2;width:146px;height:146px;border-radius:50%;
+    position:relative;z-index:2;width:136px;height:136px;border-radius:50%;
     border:none;background:transparent;padding:0;cursor:pointer;
-    box-shadow:0 14px 34px rgba(0,0,0,0.46),0 0 0 1px rgba(255,255,255,0.06);
-    transition:transform .16s ease,box-shadow .28s ease;
+    box-shadow:0 14px 32px rgba(0,0,0,0.46),0 0 0 1px rgba(255,255,255,0.06);
+    transition:transform .14s ease,box-shadow .24s ease;
   }
   .wood-btn:active{transform:scale(0.95)}
   .wood-btn.active{
-    box-shadow:0 14px 34px rgba(0,0,0,0.52),0 0 0 4px rgba(199,146,86,0.22),0 0 28px rgba(199,146,86,0.26);
+    box-shadow:0 14px 32px rgba(0,0,0,0.52),0 0 0 4px rgba(199,146,86,0.24),0 0 26px rgba(199,146,86,0.28);
   }
   .wood-btn svg{width:100%;height:100%;display:block;border-radius:50%}
-  .power-hint{
-    text-align:center;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
-    color:var(--muted);margin-bottom:16px;
-  }
-  .power-hint strong{color:var(--bronze);font-weight:600}
 
-  /* Sliders (Continuous Super Ultra <-> Super Stabil + Volume) */
   .ctrl-box{
     background:var(--chip);border:1px solid var(--line);border-radius:14px;
-    padding:12px 14px 11px;margin-bottom:10px;
+    padding:11px 13px 10px;margin-bottom:10px;
   }
-  .ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:11px}
+  .ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;font-size:11px;gap:8px}
   .ctrl-label{letter-spacing:.10em;text-transform:uppercase;color:var(--muted)}
-  .ctrl-read{color:var(--silver-hi);font-weight:600;font-variant-numeric:tabular-nums}
-  .ctrl-read span{color:var(--bronze);margin-left:4px;font-weight:500}
+  .ctrl-read{color:var(--silver-hi);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ctrl-read span.acc{color:var(--bronze);font-weight:500;margin-left:4px}
+  .ctrl-read span.live-buf{color:var(--live);font-weight:500;margin-left:6px;font-size:10px}
 
   input[type=range].hifi{
     -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;
@@ -698,174 +601,212 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     background:radial-gradient(circle at 35% 32%,#f0f1f3 0%,#b8bcc2 55%,#6b6f76 100%);
     border:1.5px solid #3a291c;box-shadow:0 2px 6px rgba(0,0,0,0.45);
   }
-  .scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:6px;letter-spacing:.03em}
+  .scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:6px;letter-spacing:.02em}
 
-  .eq-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 14px}
-  .eq-btn{
-    padding:7px 4px;border-radius:10px;border:1px solid var(--line);
-    background:var(--chip);color:var(--muted);font-size:11px;letter-spacing:.04em;
-    cursor:pointer;transition:all .15s ease;
+  .seg-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+  .seg-label{font-size:10px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted);flex-shrink:0}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1;max-width:250px;background:var(--fader-track);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg-btn{
+    padding:6px 4px;border-radius:7px;border:none;background:transparent;
+    color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.03em;cursor:pointer;transition:all .14s ease;
+    white-space:nowrap;
   }
-  .eq-btn.on{border-color:var(--line-strong);color:var(--ink);background:linear-gradient(180deg,rgba(199,146,86,0.22),rgba(199,146,86,0.08))}
+  .seg-btn.on{background:linear-gradient(180deg,rgba(199,146,86,0.34),rgba(199,146,86,0.16));color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+
+  .vol-row{display:flex;align-items:center;gap:10px}
+  .mute-btn{
+    width:32px;height:28px;border-radius:8px;border:1px solid var(--line);
+    background:var(--fader-track);color:var(--ink);font-size:13px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .14s ease;
+  }
+  .mute-btn.muted{border-color:#a56f59;background:rgba(165,111,89,0.22);color:#e9bfb0}
+
+  /* 5-Band Graphic EQ (Sliders Only, No Presets) */
+  .eq-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .eq-reset{
+    border:1px solid var(--line);background:transparent;color:var(--muted);
+    font-size:10px;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:3px 8px;cursor:pointer;
+  }
+  .eq-reset:active{color:var(--ink);border-color:var(--line-strong)}
+  .eq-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:2px 0 2px}
+  .eq-band{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .eq-db{font-size:10px;color:var(--silver-hi);font-variant-numeric:tabular-nums;min-height:13px}
+  .eq-slot{position:relative;width:36px;height:112px;display:flex;align-items:center;justify-content:center}
+  .eq-slot::before{content:"";position:absolute;left:50%;top:8px;bottom:8px;width:2px;transform:translateX(-50%);background:var(--line);border-radius:1px;pointer-events:none}
+  .eq-slot::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:1px;background:var(--line-strong);opacity:.55;pointer-events:none}
+  input[type=range].eq-v{
+    -webkit-appearance:none;appearance:none;width:104px;height:6px;border-radius:999px;
+    background:transparent;outline:none;cursor:pointer;
+    transform:rotate(-90deg);touch-action:pan-y;position:relative;z-index:2;
+  }
+  input[type=range].eq-v::-webkit-slider-runnable-track{
+    height:5px;border-radius:999px;background:var(--fader-track);border:1px solid var(--line);
+  }
+  input[type=range].eq-v::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;margin-top:-7px;
+    background:radial-gradient(circle at 35% 32%,#f0f1f3 0%,#b8bcc2 55%,#6b6f76 100%);
+    border:1.5px solid #3a291c;box-shadow:0 2px 5px rgba(0,0,0,0.45);
+  }
+  input[type=range].eq-v::-moz-range-track{
+    height:5px;border-radius:999px;background:var(--fader-track);border:1px solid var(--line);
+  }
+  input[type=range].eq-v::-moz-range-thumb{
+    width:18px;height:18px;border-radius:50%;
+    background:radial-gradient(circle at 35% 32%,#f0f1f3 0%,#b8bcc2 55%,#6b6f76 100%);
+    border:1.5px solid #3a291c;box-shadow:0 2px 5px rgba(0,0,0,0.45);
+  }
+  .eq-hz{font-size:10px;color:var(--muted);letter-spacing:.03em}
 
   .foot{
-    border-top:1px solid var(--line);padding-top:11px;
-    display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted);
+    border-top:1px solid var(--line);padding-top:10px;margin-top:2px;
+    display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);
   }
   .foot-row{display:flex;justify-content:space-between;gap:12px}
-  .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:225px}
-  .hint-line{margin-top:10px;text-align:center;font-size:10px;color:var(--muted);min-height:13px}
+  .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
 </style>
 </head>
 <body>
 
-<div id="islandBackdrop" class="island-backdrop"></div>
-
-<!-- Spotify-style Dynamic Island Pop-Up (NO prev/next controls) -->
-<div id="island" class="island sans" role="region" aria-label="Resonix Dynamic Island">
-  <div id="islandMini" class="island-mini">
-    <svg id="islMiniLogo" class="island-logo-sm" viewBox="0 0 200 200" aria-hidden="true"></svg>
-    <div class="island-mini-text">
-      <div id="islMiniTitle" class="island-mini-title">Resonix</div>
-      <div id="islMiniSub" class="island-mini-sub">Ketuk untuk kontrol</div>
-    </div>
-    <div class="mini-eq" aria-hidden="true">
-      <span id="eqb0"></span><span id="eqb1"></span><span id="eqb2"></span><span id="eqb3"></span>
-    </div>
-  </div>
-  <div class="island-full">
-    <div class="isl-head">
-      <svg id="islFullLogo" class="island-logo-sm" viewBox="0 0 200 200" aria-hidden="true"></svg>
-      <div class="isl-meta">
-        <div id="islTitle" class="isl-title">Resonix Audio</div>
-        <div id="islSub" class="isl-sub">Menunggu koneksi</div>
-      </div>
-      <button id="islClose" class="isl-close" aria-label="Tutup pop-up">&times;</button>
-    </div>
-    <div class="isl-actions">
-      <button id="islPower" class="isl-btn">Nyalakan</button>
-      <button id="islMute" class="isl-btn">Bisukan</button>
-    </div>
-    <div class="isl-vol-row">
-      <button id="islVolDown" class="isl-step" aria-label="Volume turun">&minus;</button>
-      <input id="islVol" class="hifi" type="range" min="0" max="150" value="100">
-      <button id="islVolUp" class="isl-step" aria-label="Volume naik">+</button>
-      <span id="islVolVal" class="isl-vol-val">100%</span>
-    </div>
-    <div class="isl-eq-row">
-      <button class="isl-eq on" data-eq="flat">Flat</button>
-      <button class="isl-eq" data-eq="warm">Warm</button>
-      <button class="isl-eq" data-eq="vocal">Vocal</button>
-      <button class="isl-eq" data-eq="bass">Bass</button>
-    </div>
-    <div class="isl-foot">
-      <span><span id="islDot" class="isl-dot"></span><span id="islStatus">Siap</span></span>
-      <span id="islDelayTxt">85 ms &middot; Cepat</span>
-    </div>
-  </div>
-</div>
-
-<!-- Main Classic Hi-Fi Deck -->
 <main class="deck">
   <header class="deck-head">
-    <div class="brand-wrap">
-      <div class="brand">RESONIX</div>
-      <div class="brand-sub sans">Classic Audio Bridge</div>
-    </div>
+    <div class="brand">RESONIX</div>
     <div class="status-pill sans">
       <span id="dot" class="dot"></span>
       <span id="statusText">Siap</span>
     </div>
   </header>
 
-  <nav class="themes sans" aria-label="Gaya klasik">
+  <nav class="themes sans" aria-label="Gaya">
     <button class="th-btn on" data-theme="walnut"><span class="swatch" style="background:linear-gradient(135deg,#6f482c,#c79256)"></span>Walnut</button>
     <button class="th-btn" data-theme="mahogany"><span class="swatch" style="background:linear-gradient(135deg,#6a2d24,#ce8e60)"></span>Mahogany</button>
     <button class="th-btn" data-theme="marantz"><span class="swatch" style="background:linear-gradient(135deg,#e8e1d5,#5e3e27)"></span>Marantz</button>
     <button class="th-btn" data-theme="graphite"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span>Graphite</button>
   </nav>
 
-  <section class="dial-stage" aria-label="Kontrol utama dan spektrum">
-    <canvas id="spec" width="576" height="576"></canvas>
-    <button id="playBtn" class="wood-btn" aria-label="Nyalakan atau matikan audio">
+  <section class="dial-stage" aria-label="Spektrum dan tombol daya">
+    <canvas id="spec" width="528" height="528"></canvas>
+    <button id="playBtn" class="wood-btn" aria-label="Play / Stop">
       <svg id="mainLogo" viewBox="0 0 200 200"></svg>
     </button>
   </section>
-  <div id="powerHint" class="power-hint sans">Ketuk logo kayu <strong>R</strong> untuk menyalakan</div>
 
-  <!-- Continuous Sliding Latency Fader: Super Ultra <-> Super Stabil -->
+  <!-- Stabilitas / Buffer + Kualitas + Mode Suara -->
   <div class="ctrl-box sans">
     <div class="ctrl-top">
       <span class="ctrl-label">Stabilitas / Buffer</span>
-      <span class="ctrl-read"><span id="delayMs" style="color:var(--silver-hi);margin:0">85</span> ms<span id="delayTier">&middot; Cepat</span></span>
+      <span class="ctrl-read"><span id="delayMs">80</span> ms<span id="delayTier" class="acc">&middot; Cepat</span><span id="liveBuf" class="live-buf"></span></span>
     </div>
-    <input id="delaySlider" class="hifi" type="range" min="25" max="240" step="5" value="85">
+    <input id="delaySlider" class="hifi" type="range" min="20" max="240" step="5" value="80">
     <div class="scale">
       <span>Super Ultra</span>
       <span>Seimbang</span>
       <span>Super Stabil</span>
     </div>
+
+    <div class="seg-row">
+      <span class="seg-label">Kualitas</span>
+      <div class="seg" role="group" aria-label="Kualitas audio">
+        <button class="seg-btn" data-q="sd">SD</button>
+        <button class="seg-btn on" data-q="cd">CD</button>
+        <button class="seg-btn" data-q="hd">HD</button>
+      </div>
+    </div>
+
+    <div class="seg-row">
+      <span class="seg-label">Mode</span>
+      <div class="seg" role="group" aria-label="Mode suara">
+        <button class="seg-btn" data-mode="mono">Mono</button>
+        <button class="seg-btn on" data-mode="stereo">Stereo</button>
+        <button class="seg-btn" data-mode="super">Super Stereo</button>
+      </div>
+    </div>
   </div>
 
-  <!-- Classic Volume Fader -->
+  <!-- Volume -->
   <div class="ctrl-box sans">
     <div class="ctrl-top">
       <span class="ctrl-label">Volume</span>
       <span id="volVal" class="ctrl-read">100%</span>
     </div>
-    <input id="vol" class="hifi" type="range" min="0" max="150" value="100">
+    <div class="vol-row">
+      <button id="muteBtn" class="mute-btn" aria-label="Mute">
+        <svg id="muteIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <input id="vol" class="hifi" type="range" min="0" max="150" value="100">
+    </div>
   </div>
 
-  <!-- Analog Tone / EQ Presets -->
-  <div class="eq-strip sans" role="group" aria-label="Tone EQ">
-    <button class="eq-btn on" data-eq="flat">Flat</button>
-    <button class="eq-btn" data-eq="warm">Warm</button>
-    <button class="eq-btn" data-eq="vocal">Vocal</button>
-    <button class="eq-btn" data-eq="bass">Bass</button>
+  <!-- 5-Band Graphic EQ (Sliders Only) -->
+  <div class="ctrl-box sans">
+    <div class="eq-head">
+      <span class="ctrl-label" style="font-size:11px">Equalizer</span>
+      <button id="eqReset" class="eq-reset">Reset</button>
+    </div>
+    <div class="eq-grid">
+      <div class="eq-band">
+        <span id="eqv0" class="eq-db">0</span>
+        <div class="eq-slot"><input id="eq0" class="eq-v" type="range" min="-12" max="12" step="0.5" value="0" aria-label="60 Hz"></div>
+        <span class="eq-hz">60</span>
+      </div>
+      <div class="eq-band">
+        <span id="eqv1" class="eq-db">0</span>
+        <div class="eq-slot"><input id="eq1" class="eq-v" type="range" min="-12" max="12" step="0.5" value="0" aria-label="230 Hz"></div>
+        <span class="eq-hz">230</span>
+      </div>
+      <div class="eq-band">
+        <span id="eqv2" class="eq-db">0</span>
+        <div class="eq-slot"><input id="eq2" class="eq-v" type="range" min="-12" max="12" step="0.5" value="0" aria-label="910 Hz"></div>
+        <span class="eq-hz">910</span>
+      </div>
+      <div class="eq-band">
+        <span id="eqv3" class="eq-db">0</span>
+        <div class="eq-slot"><input id="eq3" class="eq-v" type="range" min="-12" max="12" step="0.5" value="0" aria-label="3.6 kHz"></div>
+        <span class="eq-hz">3.6k</span>
+      </div>
+      <div class="eq-band">
+        <span id="eqv4" class="eq-db">0</span>
+        <div class="eq-slot"><input id="eq4" class="eq-v" type="range" min="-12" max="12" step="0.5" value="0" aria-label="12 kHz"></div>
+        <span class="eq-hz">12k</span>
+      </div>
+    </div>
   </div>
 
   <footer class="foot sans">
     <div class="foot-row"><span>Sumber</span><span id="devName">Menunggu koneksi</span></div>
-    <div class="foot-row"><span>Format</span><span id="fmtInfo">48.0 kHz &middot; Stereo 16-bit</span></div>
+    <div class="foot-row"><span>Format</span><span id="fmtInfo">CD &middot; 48.0 kHz &middot; 1.5 Mbps</span></div>
     <div class="foot-row"><span>Pendengar</span><span id="listenerCnt">-</span></div>
   </footer>
-  <div id="hintLine" class="hint-line sans"></div>
 </main>
 
-<audio id="keepAlive" playsinline webkit-playsinline loop preload="auto" style="display:none"></audio>
+<!-- Hidden native media anchors for iOS Dynamic Island / Chrome Notification / Samsung Now Bar -->
+<audio id="mediaOut" playsinline webkit-playsinline autoplay style="display:none"></audio>
+<audio id="keepAlive" src="/keepalive.wav" playsinline webkit-playsinline loop preload="auto" style="display:none"></audio>
 
 <script>
 (() => {
-  /* Build shared Walnut-Wood + Brushed-Silver rightward-wave 'R' medallion SVG */
   function medallionInner(uid) {
     return (
       '<defs>' +
         '<radialGradient id="bz' + uid + '" cx="28%" cy="22%" r="78%">' +
-          '<stop offset="0%" stop-color="#e9ebee"/>' +
-          '<stop offset="42%" stop-color="#9ca0a7"/>' +
-          '<stop offset="78%" stop-color="#5d6066"/>' +
-          '<stop offset="100%" stop-color="#c9ccd1"/>' +
+          '<stop offset="0%" stop-color="#e9ebee"/><stop offset="42%" stop-color="#9ca0a7"/>' +
+          '<stop offset="78%" stop-color="#5d6066"/><stop offset="100%" stop-color="#c9ccd1"/>' +
         '</radialGradient>' +
         '<radialGradient id="wd' + uid + '" cx="34%" cy="28%" r="74%">' +
-          '<stop offset="0%" stop-color="#6b472d"/>' +
-          '<stop offset="56%" stop-color="#3f2718"/>' +
+          '<stop offset="0%" stop-color="#6b472d"/><stop offset="56%" stop-color="#3f2718"/>' +
           '<stop offset="100%" stop-color="#22150d"/>' +
         '</radialGradient>' +
         '<linearGradient id="sl' + uid + '" x1="0%" y1="0%" x2="80%" y2="100%">' +
-          '<stop offset="0%" stop-color="#f2f3f5"/>' +
-          '<stop offset="58%" stop-color="#cfd3d8"/>' +
+          '<stop offset="0%" stop-color="#f2f3f5"/><stop offset="58%" stop-color="#cfd3d8"/>' +
           '<stop offset="100%" stop-color="#9fa4ac"/>' +
         '</linearGradient>' +
         '<linearGradient id="br' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-          '<stop offset="0%" stop-color="#e3be8e"/>' +
-          '<stop offset="100%" stop-color="#b47d43"/>' +
+          '<stop offset="0%" stop-color="#e3be8e"/><stop offset="100%" stop-color="#b47d43"/>' +
         '</linearGradient>' +
         '<clipPath id="cl' + uid + '"><circle cx="100" cy="100" r="82"/></clipPath>' +
       '</defs>' +
       '<circle cx="100" cy="100" r="97" fill="url(#bz' + uid + ')"/>' +
       '<circle cx="100" cy="100" r="84" fill="#170f0a"/>' +
       '<circle cx="100" cy="100" r="82" fill="url(#wd' + uid + ')"/>' +
-      /* Organic wood-grain rings curving around the central R contour */
       '<g clip-path="url(#cl' + uid + ')" fill="none" stroke-linecap="round" opacity="0.46">' +
         '<path d="M12,62 C64,46 112,48 164,74 C178,82 186,92 192,102" stroke="#1f120a" stroke-width="4.2"/>' +
         '<path d="M10,82 C52,66 116,60 156,90 C172,104 176,120 188,136" stroke="#855a3b" stroke-width="2.1"/>' +
@@ -876,7 +817,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         '<ellipse cx="100" cy="96" rx="46" ry="38" stroke="#26160c" stroke-width="2.6"/>' +
         '<ellipse cx="100" cy="96" rx="28" ry="22" stroke="#7f5639" stroke-width="1.7"/>' +
       '</g>' +
-      /* Engraved R shadow + brushed silver R + warm bronze rightward waves */
       '<g transform="translate(1.5,3)" fill="none" stroke="#140b06" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">' +
         '<path d="M62,56 L62,146" stroke-width="15"/>' +
         '<path d="M62,56 C108,52 132,62 132,82 C132,100 112,108 82,109" stroke-width="14"/>' +
@@ -895,23 +835,30 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       '</g>'
     );
   }
-
   document.getElementById('mainLogo').innerHTML = medallionInner('m');
-  document.getElementById('islMiniLogo').innerHTML = medallionInner('s');
-  document.getElementById('islFullLogo').innerHTML = medallionInner('f');
 
-  const EQ_PRESETS = {
-    flat:  { low: 0,   high: 0   },
-    warm:  { low: 3.5, high: -2.0 },
-    vocal: { low: -2.5, high: 3.5 },
-    bass:  { low: 6.5, high: 0.5 },
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  const EQ_BANDS = [
+    { freq: 60,    type: 'lowshelf',  q: 1.0 },
+    { freq: 230,   type: 'peaking',   q: 1.1 },
+    { freq: 910,   type: 'peaking',   q: 1.1 },
+    { freq: 3600,  type: 'peaking',   q: 1.1 },
+    { freq: 12000, type: 'highshelf', q: 1.0 },
+  ];
+
+  const QUALITY_INFO = {
+    sd: { label: 'SD · 24.0 kHz · 768 kbps' },
+    cd: { label: 'CD · 48.0 kHz · 1.5 Mbps' },
+    hd: { label: 'HD · 48.0 kHz Float · 3.1 Mbps' },
   };
 
   function delayTierName(ms) {
-    if (ms <= 50)  return 'Super Ultra';
+    if (ms <= 45)  return 'Super Ultra';
     if (ms <= 85)  return 'Cepat';
-    if (ms <= 135) return 'Seimbang';
-    if (ms <= 185) return 'Stabil';
+    if (ms <= 140) return 'Seimbang';
+    if (ms <= 190) return 'Stabil';
     return 'Super Stabil';
   }
 
@@ -919,78 +866,58 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const playBtn = document.getElementById('playBtn');
   const dot = document.getElementById('dot');
   const statusText = document.getElementById('statusText');
-  const powerHint = document.getElementById('powerHint');
   const devName = document.getElementById('devName');
   const fmtInfo = document.getElementById('fmtInfo');
   const listenerCnt = document.getElementById('listenerCnt');
-  const hintLine = document.getElementById('hintLine');
   const delaySlider = document.getElementById('delaySlider');
-  const delayMs = document.getElementById('delayMs');
-  const delayTier = document.getElementById('delayTier');
+  const delayMsEl = document.getElementById('delayMs');
+  const delayTierEl = document.getElementById('delayTier');
+  const liveBufEl = document.getElementById('liveBuf');
   const vol = document.getElementById('vol');
   const volVal = document.getElementById('volVal');
+  const muteBtn = document.getElementById('muteBtn');
+  const muteIcon = document.getElementById('muteIcon');
+  const eqReset = document.getElementById('eqReset');
+  const eqInputs = [0, 1, 2, 3, 4].map(i => document.getElementById('eq' + i));
+  const eqVals = [0, 1, 2, 3, 4].map(i => document.getElementById('eqv' + i));
   const canvas = document.getElementById('spec');
   const ctx2d = canvas.getContext('2d');
+  const mediaOut = document.getElementById('mediaOut');
   const keepAlive = document.getElementById('keepAlive');
-
-  // Tiny 0.5s silent PCM WAV data URI to bypass iOS Silent switch & keep background playback alive
-  (function initSilentWav() {
-    try {
-      const sr = 8000, frames = 4000, dataBytes = frames * 2;
-      const ab = new ArrayBuffer(44 + dataBytes);
-      const dv = new DataView(ab);
-      const ws = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
-      ws(0, 'RIFF'); dv.setUint32(4, 36 + dataBytes, true); ws(8, 'WAVE');
-      ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
-      dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true);
-      dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
-      ws(36, 'data'); dv.setUint32(40, dataBytes, true);
-      const u8 = new Uint8Array(ab);
-      let bin = '';
-      for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
-      keepAlive.src = 'data:audio/wav;base64,' + btoa(bin);
-    } catch (_) {}
-  })();
-
-  // Dynamic Island elements
-  const island = document.getElementById('island');
-  const islandBackdrop = document.getElementById('islandBackdrop');
-  const islMini = document.getElementById('islandMini');
-  const islMiniLogo = document.getElementById('islMiniLogo');
-  const islMiniTitle = document.getElementById('islMiniTitle');
-  const islMiniSub = document.getElementById('islMiniSub');
-  const islTitle = document.getElementById('islTitle');
-  const islSub = document.getElementById('islSub');
-  const islClose = document.getElementById('islClose');
-  const islPower = document.getElementById('islPower');
-  const islMute = document.getElementById('islMute');
-  const islVol = document.getElementById('islVol');
-  const islVolVal = document.getElementById('islVolVal');
-  const islVolDown = document.getElementById('islVolDown');
-  const islVolUp = document.getElementById('islVolUp');
-  const islDot = document.getElementById('islDot');
-  const islStatus = document.getElementById('islStatus');
-  const islDelayTxt = document.getElementById('islDelayTxt');
-  const eqBars = [0, 1, 2, 3].map(i => document.getElementById('eqb' + i));
 
   let running = false;
   let muted = false;
   let lastVolume = 100;
-  let currentEq = 'flat';
-  let currentDevice = 'Menunggu koneksi';
-  let ws = null;
-  let audioCtx = null;
-  let lowFilter = null;
-  let highFilter = null;
-  let gainNode = null;
-  let analyser = null;
-  let freqData = null;
+  let quality = 'cd';
+  let spatialMode = 'stereo';
+  let bufferMs = Number(delaySlider.value) || 80;
+  let targetDelay = bufferMs / 1000;
+  let eqGains = [0, 0, 0, 0, 0];
+  let currentDevice = 'Laptop Audio';
   let sampleRate = 48000;
-  let nextTime = 0;
-  let targetDelay = Number(delaySlider.value) / 1000;
+
+  let ws = null;
   let reconnectTimer = null;
   let wakeLock = null;
   let rafId = 0;
+  let statsTimer = null;
+
+  // Web Audio graph
+  let audioCtx = null;
+  let inputBus = null;
+  let mLL = null, mLR = null, mRL = null, mRR = null;
+  let haasGain = null;
+  let eqNodes = [];
+  let limiter = null;
+  let gainNode = null;
+  let analyser = null;
+  let freqData = null;
+  let mediaStreamDest = null;
+  let usingMediaStream = false;
+
+  // Live scheduling tracker for instant buffer slider response
+  let nextTime = 0;
+  let activeSources = [];
 
   const BARS = 64;
   const smoothBars = new Float32Array(BARS);
@@ -1015,85 +942,153 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function setStatus(mode, text) {
     const cls = mode === 'live' ? 'live' : mode === 'wait' ? 'wait' : '';
     dot.className = 'dot ' + cls;
-    islDot.className = 'isl-dot ' + cls;
     statusText.textContent = text;
-    islStatus.textContent = text;
-    islMiniTitle.textContent = mode === 'live' ? 'Resonix · Live' : 'Resonix';
-    islMiniSub.textContent = mode === 'live' ? currentDevice : text;
-    islMiniLogo.classList.toggle('pulse', mode === 'live');
   }
 
-  function updatePowerUI() {
-    playBtn.classList.toggle('active', running);
-    islPower.classList.toggle('on', running);
-    islPower.textContent = running ? 'Matikan' : 'Nyalakan';
-    powerHint.innerHTML = running
-      ? 'Aktif &mdash; ketuk logo <strong>R</strong> untuk mematikan'
-      : 'Ketuk logo kayu <strong>R</strong> untuk menyalakan';
+  function updateFormatLabel() {
+    const info = QUALITY_INFO[quality] || QUALITY_INFO.cd;
+    fmtInfo.textContent = info.label;
+  }
+
+  function sendTune() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ type: 'tune', bufferMs: bufferMs, quality: quality }));
+      } catch (_) {}
+    }
+  }
+
+  function applyDelay(ms) {
+    const v = Math.max(20, Math.min(240, Math.round(Number(ms))));
+    bufferMs = v;
+    targetDelay = v / 1000;
+    delayMsEl.textContent = String(v);
+    delayTierEl.textContent = ' · ' + delayTierName(v);
+    try { localStorage.setItem('resonix_delay', String(v)); } catch (_) {}
+
+    // Immediate audible effect: stop future scheduled chunks beyond new target and re-anchor
+    if (audioCtx && running) {
+      const now = audioCtx.currentTime;
+      const maxEnd = now + targetDelay + 0.04;
+      const kept = [];
+      for (let i = 0; i < activeSources.length; i++) {
+        const entry = activeSources[i];
+        if (entry.end <= now) continue;
+        if (entry.start > maxEnd) {
+          try { entry.node.stop(); } catch (_) {}
+        } else {
+          kept.push(entry);
+        }
+      }
+      activeSources = kept;
+      if (nextTime > maxEnd || nextTime < now + 0.006) {
+        nextTime = now + targetDelay;
+      }
+    }
+    sendTune();
+  }
+
+  function applyQuality(q) {
+    if (!QUALITY_INFO[q]) q = 'cd';
+    quality = q;
+    document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === q));
+    updateFormatLabel();
+    try { localStorage.setItem('resonix_quality', q); } catch (_) {}
+    sendTune();
+  }
+
+  function applySpatialMode(mode) {
+    if (!['mono', 'stereo', 'super'].includes(mode)) mode = 'stereo';
+    spatialMode = mode;
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    try { localStorage.setItem('resonix_mode', mode); } catch (_) {}
+    if (!audioCtx || !mLL) return;
+    const t = audioCtx.currentTime;
+    const tc = 0.015;
+    if (mode === 'mono') {
+      mLL.gain.setTargetAtTime(0.5, t, tc);
+      mLR.gain.setTargetAtTime(0.5, t, tc);
+      mRL.gain.setTargetAtTime(0.5, t, tc);
+      mRR.gain.setTargetAtTime(0.5, t, tc);
+      haasGain.gain.setTargetAtTime(0.0, t, tc);
+    } else if (mode === 'stereo') {
+      mLL.gain.setTargetAtTime(1.0, t, tc);
+      mLR.gain.setTargetAtTime(0.0, t, tc);
+      mRL.gain.setTargetAtTime(0.0, t, tc);
+      mRR.gain.setTargetAtTime(1.0, t, tc);
+      haasGain.gain.setTargetAtTime(0.0, t, tc);
+    } else {
+      // Super Stereo: strong M/S side boost + high-passed 9ms Haas cross-delay for wide stage
+      mLL.gain.setTargetAtTime(1.405, t, tc);
+      mLR.gain.setTargetAtTime(-0.545, t, tc);
+      mRL.gain.setTargetAtTime(-0.545, t, tc);
+      mRR.gain.setTargetAtTime(1.405, t, tc);
+      haasGain.gain.setTargetAtTime(0.24, t, tc);
+    }
+  }
+
+  function formatDb(v) {
+    const n = Number(v);
+    if (Math.abs(n) < 0.05) return '0';
+    return (n > 0 ? '+' : '') + (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  }
+
+  function applyEqBand(idx, valDb) {
+    const v = Math.max(-12, Math.min(12, Math.round(Number(valDb) * 2) / 2));
+    eqGains[idx] = v;
+    eqInputs[idx].value = String(v);
+    eqVals[idx].textContent = formatDb(v);
+    if (eqNodes[idx] && audioCtx) {
+      eqNodes[idx].gain.setTargetAtTime(v, audioCtx.currentTime, 0.012);
+    }
+    try { localStorage.setItem('resonix_eq5', JSON.stringify(eqGains)); } catch (_) {}
   }
 
   function setVolume(valPct) {
     const v = Math.max(0, Math.min(150, Math.round(Number(valPct))));
     vol.value = String(v);
-    islVol.value = String(v);
     volVal.textContent = v + '%';
-    islVolVal.textContent = v + '%';
     if (v > 0) {
       lastVolume = v;
       if (muted) {
         muted = false;
-        islMute.classList.remove('muted');
-        islMute.textContent = 'Bisukan';
+        muteBtn.classList.remove('muted');
       }
     }
-    if (gainNode) {
-      gainNode.gain.value = muted ? 0 : (v / 100);
+    updateMuteIcon();
+    if (gainNode && audioCtx) {
+      gainNode.gain.setTargetAtTime(muted ? 0 : (v / 100), audioCtx.currentTime, 0.012);
     }
+  }
+
+  function updateMuteIcon() {
+    const isSilenced = muted || Number(vol.value) === 0;
+    muteIcon.innerHTML = isSilenced
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
   }
 
   function toggleMute() {
     muted = !muted;
-    islMute.classList.toggle('muted', muted);
-    islMute.textContent = muted ? 'Bunyikan' : 'Bisukan';
-    if (gainNode) {
-      gainNode.gain.value = muted ? 0 : (Number(vol.value) / 100);
+    muteBtn.classList.toggle('muted', muted);
+    if (!muted && Number(vol.value) === 0) setVolume(lastVolume || 100);
+    updateMuteIcon();
+    if (gainNode && audioCtx) {
+      gainNode.gain.setTargetAtTime(muted ? 0 : (Number(vol.value) / 100), audioCtx.currentTime, 0.012);
     }
-    if (!muted && Number(vol.value) === 0) {
-      setVolume(lastVolume || 100);
-    }
-  }
-
-  function applyEq(presetName) {
-    const p = EQ_PRESETS[presetName] || EQ_PRESETS.flat;
-    currentEq = presetName;
-    document.querySelectorAll('.eq-btn,.isl-eq').forEach(b => b.classList.toggle('on', b.dataset.eq === presetName));
-    if (lowFilter) lowFilter.gain.value = p.low;
-    if (highFilter) highFilter.gain.value = p.high;
-    try { localStorage.setItem('resonix_eq', presetName); } catch (_) {}
-  }
-
-  function applyDelay(ms) {
-    const v = Math.max(25, Math.min(240, Number(ms)));
-    targetDelay = v / 1000;
-    const tier = delayTierName(v);
-    delayMs.textContent = String(v);
-    delayTier.textContent = ' · ' + tier;
-    islDelayTxt.textContent = v + ' ms · ' + tier;
-    try { localStorage.setItem('resonix_delay', String(v)); } catch (_) {}
   }
 
   function drawDial() {
     const w = canvas.width, h = canvas.height;
     const cx = w / 2, cy = h / 2;
-    const baseR = 166;
-    const maxLen = 88;
+    const baseR = 154;
+    const maxLen = 82;
     const specA = getCssVar('--spec-a') || '#cfd3d9';
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
 
     ctx2d.clearRect(0, 0, w, h);
 
-    // Subtle analog dial ring
     ctx2d.strokeStyle = 'rgba(207,211,217,0.16)';
     ctx2d.lineWidth = 2;
     ctx2d.beginPath();
@@ -1104,16 +1099,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       analyser.getByteFrequencyData(freqData);
     }
 
-    // 64 radial bars around the wooden R medallion
-    let eqEnergy = [0, 0, 0, 0];
     for (let i = 0; i < BARS; i++) {
       let target = 0;
       if (running && freqData) {
-        // Mirror across left/right halves for classic symmetrical hi-fi balance
         const halfIdx = i < BARS / 2 ? i : (BARS - 1 - i);
         const bin = Math.min(freqData.length - 1, Math.floor(halfIdx * 2.2) + 1);
         target = freqData[bin] / 255.0;
-        if (i < 4) eqEnergy[i] = target;
       }
       smoothBars[i] = smoothBars[i] * 0.72 + target * 0.28;
       if (smoothBars[i] < 0.008) smoothBars[i] = 0;
@@ -1122,42 +1113,32 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       const cos = Math.cos(angle), sin = Math.sin(angle);
       const isMajor = (i % 8 === 0);
       const len = running
-        ? (10 + Math.pow(smoothBars[i], 1.15) * maxLen)
-        : (isMajor ? 14 : 6);
+        ? (9 + Math.pow(smoothBars[i], 1.15) * maxLen)
+        : (isMajor ? 13 : 5);
 
-      const x1 = cx + cos * baseR;
-      const y1 = cy + sin * baseR;
-      const x2 = cx + cos * (baseR + len);
-      const y2 = cy + sin * (baseR + len);
+      const x1 = cx + cos * baseR, y1 = cy + sin * baseR;
+      const x2 = cx + cos * (baseR + len), y2 = cy + sin * (baseR + len);
 
       ctx2d.beginPath();
       ctx2d.moveTo(x1, y1);
       ctx2d.lineTo(x2, y2);
       ctx2d.lineCap = 'round';
-      ctx2d.lineWidth = running ? 4.5 : (isMajor ? 3 : 2);
+      ctx2d.lineWidth = running ? 4.2 : (isMajor ? 2.8 : 1.9);
       if (running) {
-        const barGrad = ctx2d.createLinearGradient(x1, y1, x2, y2);
-        barGrad.addColorStop(0, specA);
-        barGrad.addColorStop(1, specB);
-        ctx2d.strokeStyle = barGrad;
+        const g = ctx2d.createLinearGradient(x1, y1, x2, y2);
+        g.addColorStop(0, specA);
+        g.addColorStop(1, specB);
+        ctx2d.strokeStyle = g;
         ctx2d.globalAlpha = 0.42 + smoothBars[i] * 0.58;
       } else {
         ctx2d.strokeStyle = mutedCol;
-        ctx2d.globalAlpha = isMajor ? 0.55 : 0.28;
+        ctx2d.globalAlpha = isMajor ? 0.52 : 0.26;
       }
       ctx2d.stroke();
     }
     ctx2d.globalAlpha = 1;
 
-    // Mirror real energy to the 4 mini EQ bars inside the Dynamic Island pill
-    for (let k = 0; k < 4; k++) {
-      const hPx = running ? Math.round(4 + Math.min(1, eqEnergy[k] * 1.45) * 10) : 4;
-      eqBars[k].style.height = hPx + 'px';
-    }
-
-    if (running) {
-      rafId = requestAnimationFrame(drawDial);
-    }
+    if (running) rafId = requestAnimationFrame(drawDial);
   }
 
   function setupAudio() {
@@ -1166,32 +1147,94 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         navigator.audioSession.type = 'playback';
       }
     } catch (_) {}
+
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      try {
-        audioCtx = new AC({ latencyHint: 'interactive' });
-      } catch (_) {
-        audioCtx = new AC();
-      }
-      lowFilter = audioCtx.createBiquadFilter();
-      lowFilter.type = 'lowshelf';
-      lowFilter.frequency.value = 140;
-      highFilter = audioCtx.createBiquadFilter();
-      highFilter.type = 'highshelf';
-      highFilter.frequency.value = 4500;
+      try { audioCtx = new AC({ latencyHint: 'interactive' }); }
+      catch (_) { audioCtx = new AC(); }
+
+      // Spatial M/S matrix + high-passed 9 ms Haas cross-side stage
+      inputBus = audioCtx.createGain();
+      const splitter = audioCtx.createChannelSplitter(2);
+      const merger = audioCtx.createChannelMerger(2);
+
+      mLL = audioCtx.createGain();
+      mLR = audioCtx.createGain();
+      mRL = audioCtx.createGain();
+      mRR = audioCtx.createGain();
+
+      inputBus.connect(splitter);
+      splitter.connect(mLL, 0); mLL.connect(merger, 0, 0);
+      splitter.connect(mLR, 1); mLR.connect(merger, 0, 0);
+      splitter.connect(mRL, 0); mRL.connect(merger, 0, 1);
+      splitter.connect(mRR, 1); mRR.connect(merger, 0, 1);
+
+      // High-passed Haas cross-delay keeps bass centered & solid while widening highs/mids
+      const hpL = audioCtx.createBiquadFilter(); hpL.type = 'highpass'; hpL.frequency.value = 220;
+      const hpR = audioCtx.createBiquadFilter(); hpR.type = 'highpass'; hpR.frequency.value = 220;
+      const negR = audioCtx.createGain(); negR.gain.value = -1.0;
+      const sideIn = audioCtx.createGain();
+      const sideDly = audioCtx.createDelay(0.05); sideDly.delayTime.value = 0.009;
+      haasGain = audioCtx.createGain(); haasGain.gain.value = 0.0;
+      const haasNeg = audioCtx.createGain(); haasNeg.gain.value = -1.0;
+
+      splitter.connect(hpL, 0);
+      splitter.connect(hpR, 1);
+      hpL.connect(sideIn);
+      hpR.connect(negR); negR.connect(sideIn);
+      sideIn.connect(sideDly); sideDly.connect(haasGain);
+      haasGain.connect(merger, 0, 0);
+      haasGain.connect(haasNeg); haasNeg.connect(merger, 0, 1);
+
+      // 5-band graphic EQ
+      eqNodes = EQ_BANDS.map((b, i) => {
+        const f = audioCtx.createBiquadFilter();
+        f.type = b.type;
+        f.frequency.value = b.freq;
+        f.Q.value = b.q;
+        f.gain.value = eqGains[i];
+        return f;
+      });
+      merger.connect(eqNodes[0]);
+      for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
+
+      // Gentle soft limiter prevents clipping during Super Stereo or +dB EQ boost
+      limiter = audioCtx.createDynamicsCompressor();
+      limiter.threshold.value = -3;
+      limiter.knee.value = 12;
+      limiter.ratio.value = 6;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.12;
+
       gainNode = audioCtx.createGain();
+      gainNode.gain.value = muted ? 0 : (Number(vol.value) / 100);
+
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.72;
       freqData = new Uint8Array(analyser.frequencyBinCount);
 
-      lowFilter.connect(highFilter);
-      highFilter.connect(gainNode);
+      eqNodes[eqNodes.length - 1].connect(limiter);
+      limiter.connect(gainNode);
       gainNode.connect(analyser);
-      analyser.connect(audioCtx.destination);
 
-      applyEq(currentEq);
-      gainNode.gain.value = muted ? 0 : (Number(vol.value) / 100);
+      // Route to native OS <audio> element on Android/Huawei for real Media Notification / Now Bar
+      usingMediaStream = false;
+      if (!isIOS && typeof audioCtx.createMediaStreamDestination === 'function') {
+        try {
+          mediaStreamDest = audioCtx.createMediaStreamDestination();
+          analyser.connect(mediaStreamDest);
+          mediaOut.srcObject = mediaStreamDest.stream;
+          usingMediaStream = true;
+        } catch (_) {
+          analyser.connect(audioCtx.destination);
+        }
+      } else {
+        analyser.connect(audioCtx.destination);
+      }
+
+      applySpatialMode(spatialMode);
+
       audioCtx.onstatechange = () => {
         if (running && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
           audioCtx.resume().catch(() => {});
@@ -1199,10 +1242,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         }
       };
     }
+
     if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
       audioCtx.resume().catch(() => {});
     }
-    // Synchronously unlock iOS/Safari Web Audio with a 1-sample silent buffer
+
+    // Play 1-sample silent unlock buffer synchronously inside user gesture
     try {
       const uBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 48000);
       const uSrc = audioCtx.createBufferSource();
@@ -1210,37 +1255,106 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       uSrc.connect(audioCtx.destination);
       uSrc.start(0);
     } catch (_) {}
+
+    // Acquire native OS playback anchor (Chrome 5s rule + iOS Dynamic Island & Silent switch bypass)
+    keepAlive.volume = 0.01;
+    try { keepAlive.play().catch(() => {}); } catch (_) {}
+    if (usingMediaStream && mediaOut.srcObject) {
+      mediaOut.volume = 1.0;
+      const p = mediaOut.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // Fallback directly to AudioContext destination if browser blocks srcObject play
+          try {
+            analyser.disconnect(mediaStreamDest);
+            analyser.connect(audioCtx.destination);
+            usingMediaStream = false;
+          } catch (_) {}
+        });
+      }
+    }
     nextTime = 0;
   }
 
-  function playPcmChunk(arrayBuf) {
-    if (!audioCtx || !running || !arrayBuf || arrayBuf.byteLength < 4) return;
-    const safeLen = arrayBuf.byteLength - (arrayBuf.byteLength % 4);
-    const pcm = new Int16Array(arrayBuf, 0, safeLen >> 1);
-    const frames = pcm.length >> 1;
-    if (frames <= 0) return;
+  function updateMediaSession(playing) {
+    try {
+      if (!('mediaSession' in navigator)) return;
+      if (playing) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: 'Resonix',
+          artist: currentDevice || 'Laptop Audio',
+          album: 'Live Audio',
+          artwork: [{ src: location.origin + '/icon.png', sizes: '256x256', type: 'image/png' }],
+        });
+        navigator.mediaSession.playbackState = 'playing';
+      } else {
+        navigator.mediaSession.playbackState = 'paused';
+      }
+      navigator.mediaSession.setActionHandler('play', () => { if (!running) start(); });
+      navigator.mediaSession.setActionHandler('pause', () => { if (running) stop(); });
+      ['previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto'].forEach(act => {
+        try { navigator.mediaSession.setActionHandler(act, null); } catch (_) {}
+      });
+    } catch (_) {}
+  }
+
+  function playAudioFrame(arrayBuf) {
+    if (!audioCtx || !running || !arrayBuf || arrayBuf.byteLength < 5) return;
+    const tag = new Uint8Array(arrayBuf, 0, 1)[0];
+    // Copy slice starting at byte 1 so Float32Array/Int16Array are guaranteed 4-byte aligned!
+    const payload = arrayBuf.slice(1);
+
+    let frameRate = sampleRate;
+    let frames = 0;
+    let buf = null;
+
+    if (tag === 0x03) {
+      // HD: 48 kHz stereo float32
+      const f32 = new Float32Array(payload, 0, Math.floor(payload.byteLength / 8) * 2);
+      frames = f32.length >> 1;
+      if (frames <= 0) return;
+      buf = audioCtx.createBuffer(2, frames, frameRate);
+      const chL = buf.getChannelData(0), chR = buf.getChannelData(1);
+      for (let i = 0, j = 0; i < frames; i++, j += 2) {
+        chL[i] = f32[j];
+        chR[i] = f32[j + 1];
+      }
+    } else if (tag === 0x02 || tag === 0x01) {
+      // SD (0x02): 24 kHz stereo int16 | CD (0x01): 48 kHz stereo int16
+      frameRate = (tag === 0x02) ? Math.round(sampleRate / 2) : sampleRate;
+      const i16 = new Int16Array(payload, 0, Math.floor(payload.byteLength / 4) * 2);
+      frames = i16.length >> 1;
+      if (frames <= 0) return;
+      buf = audioCtx.createBuffer(2, frames, frameRate);
+      const chL = buf.getChannelData(0), chR = buf.getChannelData(1);
+      const inv = 1 / 32768;
+      for (let i = 0, j = 0; i < frames; i++, j += 2) {
+        chL[i] = i16[j] * inv;
+        chR[i] = i16[j + 1] * inv;
+      }
+    } else {
+      return;
+    }
 
     const now = audioCtx.currentTime;
-    if (nextTime < now + 0.01) {
+    if (nextTime < now + 0.008) {
       nextTime = now + targetDelay;
-    } else if (nextTime > now + targetDelay + 0.14) {
+    } else if (nextTime > now + targetDelay + 0.045) {
       nextTime = now + targetDelay;
       return;
     }
 
-    const buf = audioCtx.createBuffer(2, frames, sampleRate);
-    const chL = buf.getChannelData(0);
-    const chR = buf.getChannelData(1);
-    const inv = 1 / 32768;
-    for (let i = 0, j = 0; i < frames; i++, j += 2) {
-      chL[i] = pcm[j] * inv;
-      chR[i] = pcm[j + 1] * inv;
-    }
     const src = audioCtx.createBufferSource();
     src.buffer = buf;
-    src.connect(lowFilter);
-    src.start(nextTime);
-    nextTime += buf.duration;
+    src.connect(inputBus);
+    const startAt = nextTime;
+    const endAt = startAt + buf.duration;
+    src.start(startAt);
+    nextTime = endAt;
+    activeSources.push({ node: src, start: startAt, end: endAt });
+    if (activeSources.length > 60) {
+      activeSources = activeSources.filter(e => e.end > now);
+    }
   }
 
   function requestWakeLock() {
@@ -1257,28 +1371,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     } catch (_) {}
   }
 
-  function updateMediaSession(title) {
-    try {
-      if (!('mediaSession' in navigator)) return;
-      const svgArt = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + medallionInner('ms') + '</svg>';
-      const artUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgArt);
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: 'Resonix Live',
-        artist: title || 'Laptop Audio',
-        artwork: [{ src: artUrl, sizes: '200x200', type: 'image/svg+xml' }],
-      });
-      navigator.mediaSession.setActionHandler('play', () => { if (!running) start(); });
-      navigator.mediaSession.setActionHandler('pause', () => { if (running) stop(); });
-      ['previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto'].forEach(act => {
-        try { navigator.mediaSession.setActionHandler(act, null); } catch (_) {}
-      });
-    } catch (_) {}
-  }
-
   function connectWs() {
     if (!running) return;
     setStatus('wait', 'Menyambung...');
-    hintLine.textContent = '';
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const sock = new WebSocket(`${proto}//${location.host}/ws`);
     sock.binaryType = 'arraybuffer';
@@ -1287,6 +1382,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     sock.onopen = () => {
       if (!running) { sock.close(); return; }
       nextTime = 0;
+      sendTune();
       setStatus('live', 'Live');
     };
 
@@ -1298,25 +1394,21 @@ PLAYER_HTML = r"""<!DOCTYPE html>
             sampleRate = msg.sampleRate || 48000;
             currentDevice = msg.device || 'Default Audio';
             devName.textContent = currentDevice;
-            islTitle.textContent = currentDevice;
-            islSub.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · Stereo 16-bit';
-            fmtInfo.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · Stereo 16-bit';
-            if (typeof msg.listeners === 'number') {
-              listenerCnt.textContent = String(msg.listeners);
-              islSub.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · ' + msg.listeners + ' pendengar';
+            if (typeof msg.listeners === 'number') listenerCnt.textContent = String(msg.listeners);
+            updateFormatLabel();
+            if (running) {
+              setStatus('live', 'Live');
+              updateMediaSession(true);
             }
-            if (running) setStatus('live', 'Live');
-            updateMediaSession(currentDevice);
             nextTime = 0;
           } else if (msg.type === 'stats' && typeof msg.listeners === 'number') {
             listenerCnt.textContent = String(msg.listeners);
-            islSub.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · ' + msg.listeners + ' pendengar';
           }
         } catch (_) {}
       } else if (ev.data instanceof ArrayBuffer) {
-        playPcmChunk(ev.data);
+        playAudioFrame(ev.data);
       } else if (typeof Blob !== 'undefined' && ev.data instanceof Blob) {
-        ev.data.arrayBuffer().then(playPcmChunk).catch(() => {});
+        ev.data.arrayBuffer().then(playAudioFrame).catch(() => {});
       }
     };
 
@@ -1325,66 +1417,83 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       if (running) {
         setStatus('wait', 'Reconnect...');
         clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(connectWs, 1200);
+        reconnectTimer = setTimeout(connectWs, 1000);
       } else {
         setStatus('', 'Berhenti');
       }
     };
 
     sock.onerror = () => {
-      hintLine.textContent = 'Koneksi terputus — mencoba menyambung ulang...';
       try { sock.close(); } catch (_) {}
     };
   }
 
   function start() {
     running = true;
-    updatePowerUI();
-    try { keepAlive.play().catch(() => {}); } catch (_) {}
+    playBtn.classList.add('active');
     setupAudio();
-    if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
-      hintLine.textContent = 'Ketuk sekali lagi jika browser meminta izin suara.';
-    }
+    updateMediaSession(true);
     requestWakeLock();
     connectWs();
+    clearInterval(statsTimer);
+    statsTimer = setInterval(() => {
+      if (!running || !audioCtx) { liveBufEl.textContent = ''; return; }
+      const qMs = Math.max(0, Math.round((nextTime - audioCtx.currentTime) * 1000));
+      liveBufEl.textContent = 'Live: ' + qMs + ' ms';
+    }, 200);
     cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(drawDial);
   }
 
   function stop() {
     running = false;
+    playBtn.classList.remove('active');
     clearTimeout(reconnectTimer);
+    clearInterval(statsTimer);
+    liveBufEl.textContent = '';
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+    for (let i = 0; i < activeSources.length; i++) {
+      try { activeSources[i].node.stop(); } catch (_) {}
+    }
+    activeSources = [];
     try { keepAlive.pause(); } catch (_) {}
+    try { if (usingMediaStream) mediaOut.pause(); } catch (_) {}
+    updateMediaSession(false);
     releaseWakeLock();
     cancelAnimationFrame(rafId);
     smoothBars.fill(0);
     drawDial();
-    updatePowerUI();
-    hintLine.textContent = '';
     setStatus('', 'Berhenti');
   }
 
-  function expandIsland(open) {
-    island.classList.toggle('expanded', open);
-    islandBackdrop.classList.toggle('show', open);
-  }
+  // Keep UI synchronized if paused from OS Dynamic Island / notification shade
+  mediaOut.addEventListener('pause', () => { if (running && usingMediaStream) stop(); });
+  keepAlive.addEventListener('pause', () => { if (running && !usingMediaStream) stop(); });
 
-  // Event bindings
   playBtn.addEventListener('click', () => running ? stop() : start());
-  islPower.addEventListener('click', () => running ? stop() : start());
-  islMute.addEventListener('click', toggleMute);
-  islMini.addEventListener('click', () => expandIsland(true));
-  islClose.addEventListener('click', (e) => { e.stopPropagation(); expandIsland(false); });
-  islandBackdrop.addEventListener('click', () => expandIsland(false));
+  muteBtn.addEventListener('click', toggleMute);
 
   ['input', 'change'].forEach(evt => {
     vol.addEventListener(evt, () => setVolume(vol.value));
-    islVol.addEventListener(evt, () => setVolume(islVol.value));
     delaySlider.addEventListener(evt, () => applyDelay(delaySlider.value));
+    eqInputs.forEach((inp, idx) => {
+      inp.addEventListener(evt, () => applyEqBand(idx, inp.value));
+    });
   });
-  islVolDown.addEventListener('click', () => setVolume(Number(vol.value) - 10));
-  islVolUp.addEventListener('click', () => setVolume(Number(vol.value) + 10));
+
+  eqReset.addEventListener('click', () => {
+    for (let i = 0; i < 5; i++) applyEqBand(i, 0);
+  });
+
+  document.querySelectorAll('[data-q]').forEach(btn => {
+    btn.addEventListener('click', () => applyQuality(btn.dataset.q));
+  });
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => applySpatialMode(btn.dataset.mode));
+  });
+  document.querySelectorAll('.th-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && running) {
@@ -1393,32 +1502,32 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         nextTime = 0;
       }
       try { keepAlive.play().catch(() => {}); } catch (_) {}
+      if (usingMediaStream && mediaOut.paused) {
+        try { mediaOut.play().catch(() => {}); } catch (_) {}
+      }
       requestWakeLock();
     }
   });
 
-  document.querySelectorAll('.eq-btn,.isl-eq').forEach(btn => {
-    btn.addEventListener('click', () => applyEq(btn.dataset.eq));
-  });
-  document.querySelectorAll('.th-btn').forEach(btn => {
-    btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
-  });
-
   // Restore saved preferences
   try {
-    const savedTheme = localStorage.getItem('resonix_theme');
-    if (savedTheme) applyTheme(savedTheme);
-    const savedEq = localStorage.getItem('resonix_eq');
-    if (savedEq && EQ_PRESETS[savedEq]) applyEq(savedEq);
-    const savedDelay = localStorage.getItem('resonix_delay');
-    if (savedDelay) {
-      delaySlider.value = savedDelay;
-      applyDelay(savedDelay);
+    const st = localStorage.getItem('resonix_theme'); if (st) applyTheme(st);
+    const sq = localStorage.getItem('resonix_quality'); if (sq) applyQuality(sq);
+    const sm = localStorage.getItem('resonix_mode'); if (sm) applySpatialMode(sm);
+    const sd = localStorage.getItem('resonix_delay');
+    if (sd) { delaySlider.value = sd; applyDelay(sd); }
+    const se = localStorage.getItem('resonix_eq5');
+    if (se) {
+      const arr = JSON.parse(se);
+      if (Array.isArray(arr) && arr.length === 5) {
+        arr.forEach((v, i) => applyEqBand(i, v));
+      }
     }
   } catch (_) {}
 
-  updatePowerUI();
   applyDelay(delaySlider.value);
+  updateFormatLabel();
+  updateMuteIcon();
   drawDial();
 })();
 </script>
@@ -1523,11 +1632,130 @@ def ws_read_frame(sock: socket.socket) -> Optional[Tuple[int, bytes]]:
     return opcode, payload
 
 
+ASSETS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+ICON_PNG_PATH = os.path.join(ASSETS_DIR, "resonix_256.png")
+
+
+def _build_keepalive_wav() -> bytes:
+    """12-second 8 kHz 16-bit mono WAV with subtle -90 dB dither so mobile OS keeps MediaSession active."""
+    sr = 8000
+    duration_s = 12
+    frames = sr * duration_s
+    samples = bytearray(frames * 2)
+    # Inaudible +/-1 LSB pulse once per second (-90 dB) defeats strict silence detectors
+    for sec in range(duration_s):
+        idx = sec * sr * 2
+        samples[idx] = 1
+        samples[idx + 1] = 0
+        samples[idx + 2] = 0xFF
+        samples[idx + 3] = 0xFF
+    data_len = len(samples)
+    hdr = struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        b"RIFF", 36 + data_len, b"WAVE",
+        b"fmt ", 16, 1, 1, sr, sr * 2, 2, 16,
+        b"data", data_len,
+    )
+    return hdr + bytes(samples)
+
+
+KEEPALIVE_WAV = _build_keepalive_wav()
+
+try:
+    import numpy as _np
+except Exception:
+    _np = None
+
+
+def encode_audio_variant(raw_f32: bytes, quality: str) -> bytes:
+    """Prefix 1-byte format tag: 0x01=CD (48k i16), 0x02=SD (24k i16), 0x03=HD (48k f32)."""
+    if quality == "hd":
+        return b"\x03" + raw_f32
+
+    if _np is not None:
+        arr = _np.frombuffer(raw_f32, dtype="<f4")
+        frames = (arr.size // 2) * 2
+        stereo = arr[:frames].reshape(-1, 2)
+        if quality == "sd":
+            even = (stereo.shape[0] // 2) * 2
+            dec = 0.5 * (stereo[:even:2] + stereo[1:even:2])
+            clipped = _np.clip(dec, -1.0, 1.0)
+            i16 = (clipped * 32767.0).astype("<i2")
+            return b"\x02" + i16.tobytes()
+        clipped = _np.clip(stereo, -1.0, 1.0)
+        i16 = (clipped * 32767.0).astype("<i2")
+        return b"\x01" + i16.tobytes()
+
+    # Pure-Python fallback
+    floats = struct.unpack("<" + "f" * (len(raw_f32) // 4), raw_f32)
+    if quality == "sd":
+        out = bytearray()
+        n = len(floats) // 4
+        for i in range(n):
+            l = 0.5 * (floats[i * 4] + floats[i * 4 + 2])
+            r = 0.5 * (floats[i * 4 + 1] + floats[i * 4 + 3])
+            l = -1.0 if l < -1.0 else (1.0 if l > 1.0 else l)
+            r = -1.0 if r < -1.0 else (1.0 if r > 1.0 else r)
+            out += struct.pack("<hh", int(l * 32767), int(r * 32767))
+        return b"\x02" + bytes(out)
+
+    out = bytearray()
+    for i in range(0, (len(floats) // 2) * 2, 2):
+        l = floats[i]
+        r = floats[i + 1]
+        l = -1.0 if l < -1.0 else (1.0 if l > 1.0 else l)
+        r = -1.0 if r < -1.0 else (1.0 if r > 1.0 else r)
+        out += struct.pack("<hh", int(l * 32767), int(r * 32767))
+    return b"\x01" + bytes(out)
+
+
+class ClientState:
+    def __init__(self) -> None:
+        self.quality: str = "cd"
+        self.buffer_ms: int = 80
+        self.max_frames: int = 11
+        self.q: queue.Queue[Optional[bytes]] = queue.Queue(maxsize=48)
+        self.qlock = threading.Lock()
+
+    def set_tune(self, buffer_ms: Optional[int], quality: Optional[str]) -> None:
+        if quality in ("sd", "cd", "hd"):
+            self.quality = quality
+        if isinstance(buffer_ms, (int, float)):
+            bm = max(20, min(240, int(buffer_ms)))
+            self.buffer_ms = bm
+            self.max_frames = max(4, min(40, int(bm / 10) + 3))
+            # Immediately trim excess queued frames when sliding toward Super Ultra
+            with self.qlock:
+                while self.q.qsize() > self.max_frames:
+                    try:
+                        self.q.get_nowait()
+                    except queue.Empty:
+                        break
+
+    def push(self, frame: Optional[bytes]) -> None:
+        with self.qlock:
+            if frame is None:
+                try:
+                    self.q.put_nowait(None)
+                except queue.Full:
+                    pass
+                return
+            while self.q.qsize() >= self.max_frames:
+                try:
+                    self.q.get_nowait()
+                except queue.Empty:
+                    break
+            try:
+                self.q.put_nowait(frame)
+            except queue.Full:
+                pass
+
+
 class AudioBroadcaster:
     def __init__(self, capture_exe: Optional[str]) -> None:
         self.capture_exe = capture_exe
         self.lock = threading.Lock()
-        self.clients: List[queue.Queue[Optional[bytes]]] = []
+        self.clients: List[ClientState] = []
         self.stop_event = threading.Event()
         self.proc: Optional[subprocess.Popen] = None
         self.device_name = "Menunggu audio..."
@@ -1555,7 +1783,8 @@ class AudioBroadcaster:
             "device": self.device_name,
             "sampleRate": self.sample_rate,
             "channels": 2,
-            "bitsPerSample": 16,
+            "bitsPerSample": 32,
+            "format": "f32",
             "listeners": self.listener_count(),
         })
         return ws_frame(0x1, msg.encode("utf-8"))
@@ -1564,34 +1793,40 @@ class AudioBroadcaster:
         msg = json.dumps({"type": "stats", "listeners": self.listener_count()})
         return ws_frame(0x1, msg.encode("utf-8"))
 
-    def add_client(self) -> queue.Queue[Optional[bytes]]:
-        q: queue.Queue[Optional[bytes]] = queue.Queue(maxsize=6)
+    def add_client(self) -> ClientState:
+        cs = ClientState()
         with self.lock:
-            self.clients.append(q)
-        self._broadcast_frame(self.stats_frame())
+            self.clients.append(cs)
+        self._broadcast_control(self.stats_frame())
         self._notify()
-        return q
+        return cs
 
-    def remove_client(self, q: queue.Queue[Optional[bytes]]) -> None:
+    def remove_client(self, cs: ClientState) -> None:
         with self.lock:
-            if q in self.clients:
-                self.clients.remove(q)
-        self._broadcast_frame(self.stats_frame())
+            if cs in self.clients:
+                self.clients.remove(cs)
+        self._broadcast_control(self.stats_frame())
         self._notify()
 
-    def _broadcast_frame(self, frame: bytes) -> None:
+    def _broadcast_control(self, frame: bytes) -> None:
         with self.lock:
             targets = list(self.clients)
-        for q in targets:
-            if q.full():
-                try:
-                    q.get_nowait()
-                except queue.Empty:
-                    pass
-            try:
-                q.put_nowait(frame)
-            except queue.Full:
-                pass
+        for cs in targets:
+            cs.push(frame)
+
+    def _broadcast_audio(self, raw_f32: bytes) -> None:
+        with self.lock:
+            targets = list(self.clients)
+        if not targets:
+            return
+        cache: Dict[str, bytes] = {}
+        for cs in targets:
+            q = cs.quality
+            frm = cache.get(q)
+            if frm is None:
+                frm = ws_frame(0x2, encode_audio_variant(raw_f32, q))
+                cache[q] = frm
+            cs.push(frm)
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -1606,11 +1841,8 @@ class AudioBroadcaster:
                 except Exception:
                     pass
         with self.lock:
-            for q in self.clients:
-                try:
-                    q.put_nowait(None)
-                except queue.Full:
-                    pass
+            for cs in self.clients:
+                cs.push(None)
 
     def run_capture_loop(self) -> None:
         if not self.capture_exe or not os.path.isfile(self.capture_exe):
@@ -1635,13 +1867,13 @@ class AudioBroadcaster:
                             self.device_name = str(info.get("device", "Default Audio"))
                             self.sample_rate = int(info.get("sampleRate", 48000))
                             self.ready = True
-                            self._broadcast_frame(self.config_frame())
+                            self._broadcast_control(self.config_frame())
                             self._notify()
                     except json.JSONDecodeError:
                         pass
 
-                # 20 ms stereo s16le chunks
-                chunk_bytes = max(4, int(self.sample_rate * 0.02) * 4)
+                # 10 ms stereo float32 chunks (8 bytes per frame -> 3840 bytes @ 48 kHz)
+                chunk_bytes = max(16, (int(self.sample_rate * 0.01) // 2) * 2 * 8)
                 stdout = proc.stdout
                 if stdout is None:
                     break
@@ -1653,9 +1885,9 @@ class AudioBroadcaster:
                         break
                     pending.extend(data)
                     if len(pending) >= chunk_bytes:
-                        frame = ws_frame(0x2, bytes(pending[:chunk_bytes]))
+                        raw = bytes(pending[:chunk_bytes])
                         del pending[:chunk_bytes]
-                        self._broadcast_frame(frame)
+                        self._broadcast_audio(raw)
 
                 rc = proc.wait()
                 if self.stop_event.is_set():
@@ -1712,6 +1944,44 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             conn.sendall(resp)
             return
 
+        if path == "/icon.png" and os.path.isfile(ICON_PNG_PATH):
+            with open(ICON_PNG_PATH, "rb") as f:
+                body = f.read()
+            resp = (
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: image/png\r\n"
+                b"Cache-Control: public, max-age=3600\r\n"
+                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + body
+            )
+            conn.sendall(resp)
+            return
+
+        if path == "/keepalive.wav":
+            body = KEEPALIVE_WAV
+            resp = (
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: audio/wav\r\n"
+                b"Accept-Ranges: bytes\r\n"
+                b"Cache-Control: public, max-age=3600\r\n"
+                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + body
+            )
+            conn.sendall(resp)
+            return
+
+        if path == "/icon.svg":
+            body = ICON_SVG.encode("utf-8")
+            resp = (
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: image/svg+xml; charset=utf-8\r\n"
+                b"Cache-Control: public, max-age=3600\r\n"
+                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + body
+            )
+            conn.sendall(resp)
+            return
+
         if path == "/ws" and headers.get("upgrade", "").lower() == "websocket":
             key = headers.get("sec-websocket-key", "")
             if not key:
@@ -1727,7 +1997,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             conn.settimeout(None)
             conn.sendall(handshake)
 
-            send_q = hub.add_client()
+            cs = hub.add_client()
             send_lock = threading.Lock()
             closed = threading.Event()
 
@@ -1739,16 +2009,14 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                     except OSError:
                         return False
 
-            # Send initial audio config immediately
             safe_send(hub.config_frame())
 
             def writer() -> None:
                 last_tx = time.monotonic()
                 while not closed.is_set() and not hub.stop_event.is_set():
                     try:
-                        item = send_q.get(timeout=0.5)
+                        item = cs.q.get(timeout=0.5)
                     except queue.Empty:
-                        # Keep iOS Safari & Huawei Wi-Fi sockets alive during silent/paused intervals
                         if time.monotonic() - last_tx >= 18.0:
                             if not safe_send(ws_frame(0x9, b"rx")):
                                 break
@@ -1775,25 +2043,17 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                         break
                     elif opcode == 0x9:  # ping
                         safe_send(ws_frame(0xA, payload))
+                    elif opcode == 0x1:  # text control message (tune buffer/quality)
+                        try:
+                            msg = json.loads(payload.decode("utf-8", errors="ignore"))
+                            if msg.get("type") == "tune":
+                                cs.set_tune(msg.get("bufferMs"), msg.get("quality"))
+                        except Exception:
+                            pass
             finally:
                 closed.set()
-                try:
-                    send_q.put_nowait(None)
-                except queue.Full:
-                    pass
-                hub.remove_client(send_q)
-            return
-
-        if path == "/icon.svg":
-            body = ICON_SVG.encode("utf-8")
-            resp = (
-                b"HTTP/1.1 200 OK\r\n"
-                b"Content-Type: image/svg+xml; charset=utf-8\r\n"
-                b"Cache-Control: public, max-age=3600\r\n"
-                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
-                + body
-            )
-            conn.sendall(resp)
+                cs.push(None)
+                hub.remove_client(cs)
             return
 
         if path == "/" or path == "/index.html":

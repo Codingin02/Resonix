@@ -6,7 +6,7 @@ Personal Windows audio bridge with a scrolling interactive CLI (no screen cleari
 - **`[1]` Bluetooth** — native Windows A2DP receiver
 - **`[2]` Hotspot / Wi-Fi** — auto-detects 5 GHz hotspot (75 ms), 2.4 GHz hotspot (120 ms), or LAN Wi-Fi (250 ms); runs in background with `--audio-source=playback --audio-dup` so the phone speaker stays on (`2 mute` silences phone speaker)
 - **`[3]` Wireless Pairing** — cable-free 6-digit pairing inline
-- **`[4]` Laptop → HP (QR)** — live WASAPI loopback audio streamed to one or more phones via WebSocket (`ws://`); classic wood/silver hi-fi player featuring an expandable Spotify-style Dynamic Island pop-up (ON/OFF, Mute, Volume, EQ — no skip controls), 360° circular spectrum around the wooden `R` medallion button, continuous `Super Ultra` ↔ `Super Stabil` latency slider, and 4 classic finishes (`Walnut`, `Mahogany`, `Marantz`, `Graphite`). Runs in background (`qr` re-prints QR, `status` shows listeners)
+- **`[4]` Laptop → HP (QR)** — live WASAPI float32 loopback audio streamed to one or more phones via WebSocket (`ws://`); triggers **native OS Media Controls / iOS Dynamic Island / Samsung Now Bar** via raster `/icon.png` + `MediaStreamAudioDestinationNode` / 12 s `/keepalive.wav` (Play/Pause only, no skip controls). Includes real-time `Super Ultra` ↔ `Super Stabil` buffer slider (`20–240 ms` with live depth readout), `SD` / `CD` / `HD` quality switch (`24 kHz int16` / `48 kHz int16` / `48 kHz float32`), `Mono` / `Stereo` / `Super Stereo` M/S + Haas spatial DSP, **5-band graphic EQ** (`60 / 230 / 910 / 3.6k / 12k Hz` sliders only + Reset), 360° circular spectrum around the wooden `R` button, and 4 classic finishes (`Walnut`, `Mahogany`, `Marantz`, `Graphite`). Runs in background (`qr` re-prints QR, `status` shows listeners)
 - **`[5]` Multi-Output** — TWS Bluetooth + wired headset routing via Voicemeeter Potato (A1–A5)
 - **`[6]` Sound Cleanup** — keep only the true main VAIO Output (`out6`, Voicemeeter Input) and Input (`in6`, Voicemeeter Out B1) via `IPolicyConfig::SetEndpointVisibility`; hide the extra 7+7 slots
 - **`[7]` Restore Sound** — restore all 8+8 VAIO endpoints
@@ -46,7 +46,7 @@ HP - Saat Lonjakan (Lag)   | █████████████████
 | `[2]` Hotspot 2.4 GHz | HP ↔ Laptop langsung | `120 ms` | `20 ms` | Opus `128 kbps` |
 | `[2]` Wi-Fi 2.4 GHz | HP → Router → Laptop | `250 ms` | `30 ms` | Opus `128 kbps` |
 | `[1]` Bluetooth Native | HP → Laptop (A2DP) | Windows default | Windows default | SBC/AAC |
-| `[4]` Laptop → HP (QR) | Laptop → Browser HP (`ws://`) | `50 / 90 / 160 ms` | `20 ms` chunks | Stereo PCM `16-bit` |
+| `[4]` Laptop → HP (QR) | Laptop → Browser HP (`ws://`) | `20–240 ms` live | `10 ms` chunks | `SD` 24k i16 / `CD` 48k i16 / `HD` 48k f32 |
 | `[5]` Voicemeeter Potato | Laptop → A1–A5 | Delay kabel `120–200 ms` | — | `48 kHz` |
 
 ## Device Compatibility
