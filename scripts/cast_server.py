@@ -614,16 +614,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   .wood-btn{
     position:relative;z-index:2;
-    width:clamp(112px,31vw,128px);height:clamp(112px,31vw,128px);
-    border-radius:50%;border:none;background:transparent;padding:0;cursor:pointer;
-    box-shadow:0 14px 32px rgba(0,0,0,0.46),0 0 0 1px rgba(255,255,255,0.06);
-    transition:transform .14s ease,box-shadow .24s ease;
+    width:clamp(124px,34vw,144px);height:clamp(124px,34vw,144px);
+    border:none;background:transparent;padding:0;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    -webkit-user-select:none;user-select:none;
+    filter:drop-shadow(0 6px 14px rgba(0,0,0,0.48));
+    transition:transform .14s ease,filter .24s ease;
   }
-  .wood-btn:active{transform:scale(0.95)}
+  .wood-btn:active{transform:scale(0.94)}
   .wood-btn.active{
-    box-shadow:0 14px 32px rgba(0,0,0,0.52),0 0 0 4px rgba(199,146,86,0.24),0 0 26px rgba(199,146,86,0.28);
+    filter:drop-shadow(0 6px 16px rgba(0,0,0,0.52)) drop-shadow(0 0 18px rgba(216,146,82,0.48));
   }
-  .wood-btn svg{width:100%;height:100%;display:block;border-radius:50%}
+  .wood-btn img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 
   .vol-col{
     display:flex;flex-direction:column;align-items:center;gap:7px;
@@ -893,7 +895,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     <div class="dial-wrap">
       <canvas id="spec" width="504" height="504"></canvas>
       <button id="playBtn" class="wood-btn" aria-label="Play / Stop">
-        <svg id="mainLogo" viewBox="0 0 200 200"></svg>
+        <img id="mainLogo" src="/logo.png" alt="Resonix" draggable="false">
       </button>
     </div>
 
@@ -989,38 +991,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
 <script>
 (() => {
-  function medallionInner(uid) {
-    return (
-      '<defs>' +
-        '<radialGradient id="bz' + uid + '" cx="28%" cy="22%" r="78%">' +
-          '<stop offset="0%" stop-color="#e5e8ec"/><stop offset="44%" stop-color="#969ba3"/>' +
-          '<stop offset="80%" stop-color="#53575f"/><stop offset="100%" stop-color="#c3c7ce"/>' +
-        '</radialGradient>' +
-        '<radialGradient id="ob' + uid + '" cx="38%" cy="30%" r="76%">' +
-          '<stop offset="0%" stop-color="#2c2724"/><stop offset="48%" stop-color="#1c1d21"/>' +
-          '<stop offset="100%" stop-color="#111215"/>' +
-        '</radialGradient>' +
-        '<linearGradient id="sl' + uid + '" x1="0%" y1="0%" x2="80%" y2="100%">' +
-          '<stop offset="0%" stop-color="#f2f4f7"/><stop offset="58%" stop-color="#cfd4db"/>' +
-          '<stop offset="100%" stop-color="#9ca2ac"/>' +
-        '</linearGradient>' +
-        '<linearGradient id="am' + uid + '" x1="0%" y1="0%" x2="100%" y2="0%">' +
-          '<stop offset="0%" stop-color="#f4bc62"/><stop offset="100%" stop-color="#d8883c"/>' +
-        '</linearGradient>' +
-      '</defs>' +
-      '<circle cx="100" cy="100" r="97" fill="url(#bz' + uid + ')"/>' +
-      '<circle cx="100" cy="100" r="88" fill="#101114"/>' +
-      '<circle cx="100" cy="100" r="86" fill="url(#ob' + uid + ')"/>' +
-      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path d="M56.6,145.0 A62.5,62.5 0 0,1 56.6,55.0" stroke="url(#sl' + uid + ')" stroke-width="8.8"/>' +
-        '<path d="M66.6,130.1 A45,45 0 0,1 66.6,69.9" stroke="url(#sl' + uid + ')" stroke-width="7.8"/>' +
-        '<path d="M133.4,69.9 A45,45 0 0,1 133.4,130.1" stroke="url(#sl' + uid + ')" stroke-width="7.8"/>' +
-        '<path d="M143.4,55.0 A62.5,62.5 0 0,1 143.4,145.0" stroke="url(#sl' + uid + ')" stroke-width="8.8"/>' +
-        '<path d="M71,100 L81,100 L90.5,69 L100,131 L109.5,78 L118.5,100 L129,100" stroke="url(#am' + uid + ')" stroke-width="8.8"/>' +
-      '</g>'
-    );
-  }
-  document.getElementById('mainLogo').innerHTML = medallionInner('m');
+  // Center logo rendered directly from transparent Nano Banana PNG (/logo.png)
 
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
                 (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2414,6 +2385,7 @@ def ws_read_frame(sock: socket.socket) -> Optional[Tuple[int, bytes]]:
 
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 ICON_PNG_PATH = os.path.join(ASSETS_DIR, "resonix_256.png")
+LOGO_PNG_PATH = os.path.join(ASSETS_DIR, "resonix_logo_512.png")
 
 
 def _build_keepalive_wav() -> bytes:
@@ -2779,6 +2751,19 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             resp = (
                 b"HTTP/1.1 200 OK\r\n"
                 b"Content-Type: application/json\r\n"
+                b"Cache-Control: no-store\r\n"
+                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + body
+            )
+            conn.sendall(resp)
+            return
+
+        if path == "/logo.png" and os.path.isfile(LOGO_PNG_PATH):
+            with open(LOGO_PNG_PATH, "rb") as f:
+                body = f.read()
+            resp = (
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: image/png\r\n"
                 b"Cache-Control: no-store\r\n"
                 + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
                 + body
