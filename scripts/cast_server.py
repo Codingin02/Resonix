@@ -604,7 +604,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   .dial-wrap{
     position:relative;
-    width:clamp(214px,61vw,244px);height:clamp(214px,61vw,244px);
+    width:clamp(228px,64vw,260px);height:clamp(228px,64vw,260px);
     flex-shrink:0;
     display:flex;align-items:center;justify-content:center;
   }
@@ -614,7 +614,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   .wood-btn{
     position:relative;z-index:2;
-    width:clamp(124px,34vw,144px);height:clamp(124px,34vw,144px);
+    width:clamp(148px,41vw,172px);height:auto;
     border:none;background:transparent;padding:0;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
     -webkit-user-select:none;user-select:none;
@@ -625,7 +625,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .wood-btn.active{
     filter:drop-shadow(0 6px 16px rgba(0,0,0,0.52)) drop-shadow(0 0 18px rgba(216,146,82,0.48));
   }
-  .wood-btn img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+  .wood-btn img{width:100%;height:auto;display:block;pointer-events:none}
 
   .vol-col{
     display:flex;flex-direction:column;align-items:center;gap:7px;
@@ -1838,8 +1838,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function drawDial() {
     const w = canvas.width, h = canvas.height;
     const cx = w / 2, cy = h / 2;
-    const baseR = 148;
-    const maxLen = 78;
+    const baseR = 166;
+    const maxLen = 68;
     const specA = getCssVar('--spec-a') || '#cfd3d9';
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
