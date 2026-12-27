@@ -28,15 +28,15 @@ CAPTURE_BIN = os.path.join(STATE_DIR, "bin", "wasapi_capture.exe")
 CAPTURE_CS = os.path.join(SCRIPT_DIR, "wasapi_capture.cs")
 CLEANUP_PS1 = os.path.join(SCRIPT_DIR, "cleanup.ps1")
 
-# ANSI colors
+# ANSI colors (classic walnut / brushed silver / warm bronze palette)
 C_RST = "\x1b[0m"
-C_CYAN = "\x1b[36m"
-C_GREEN = "\x1b[32m"
-C_YELLOW = "\x1b[33m"
+C_CYAN = "\x1b[33m"     # warm bronze / amber accent
+C_GREEN = "\x1b[32m"    # muted sage live status
+C_YELLOW = "\x1b[33m"   # warm amber notice
 C_RED = "\x1b[31m"
-C_MAGENTA = "\x1b[35m"
-C_DCYAN = "\x1b[96m"
-C_WHITE = "\x1b[97m"
+C_MAGENTA = "\x1b[37m"  # brushed silver
+C_DCYAN = "\x1b[90m"    # pewter slate
+C_WHITE = "\x1b[97m"    # bright silver
 C_GRAY = "\x1b[37m"
 C_DIM = "\x1b[90m"
 

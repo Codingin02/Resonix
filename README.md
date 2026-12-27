@@ -6,7 +6,7 @@ Personal Windows audio bridge with a scrolling interactive CLI (no screen cleari
 - **`[1]` Bluetooth** — native Windows A2DP receiver
 - **`[2]` Hotspot / Wi-Fi** — auto-detects 5 GHz hotspot (75 ms), 2.4 GHz hotspot (120 ms), or LAN Wi-Fi (250 ms); runs in background with `--audio-source=playback --audio-dup` so the phone speaker stays on (`2 mute` silences phone speaker)
 - **`[3]` Wireless Pairing** — cable-free 6-digit pairing inline
-- **`[4]` Laptop → HP (QR)** — live WASAPI loopback audio streamed to one or more phones via WebSocket (`ws://`); runs in background so the CLI stays interactive (`qr` re-prints QR, `status` shows listeners)
+- **`[4]` Laptop → HP (QR)** — live WASAPI loopback audio streamed to one or more phones via WebSocket (`ws://`); classic wood/silver hi-fi player featuring an expandable Spotify-style Dynamic Island pop-up (ON/OFF, Mute, Volume, EQ — no skip controls), 360° circular spectrum around the wooden `R` medallion button, continuous `Super Ultra` ↔ `Super Stabil` latency slider, and 4 classic finishes (`Walnut`, `Mahogany`, `Marantz`, `Graphite`). Runs in background (`qr` re-prints QR, `status` shows listeners)
 - **`[5]` Multi-Output** — TWS Bluetooth + wired headset routing via Voicemeeter Potato (A1–A5)
 - **`[6]` Sound Cleanup** — keep only the true main VAIO Output (`out6`, Voicemeeter Input) and Input (`in6`, Voicemeeter Out B1) via `IPolicyConfig::SetEndpointVisibility`; hide the extra 7+7 slots
 - **`[7]` Restore Sound** — restore all 8+8 VAIO endpoints

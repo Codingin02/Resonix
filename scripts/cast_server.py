@@ -466,152 +466,694 @@ def detect_local_ips() -> List[Tuple[str, str]]:
 # Mobile Web Audio Player (Plain HTTP + WS, Zero External Dependencies)
 # ---------------------------------------------------------------------------
 PLAYER_HTML = r"""<!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="walnut">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b0f1c">
+<meta name="theme-color" content="#17110d">
 <title>Resonix</title>
 <style>
-  :root{--bg:#0b0f1c;--card:#13192d;--line:#232c48;--text:#eef2ff;--muted:#8892b0;--p1:#a855f7;--p2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
+  :root,
+  [data-theme="walnut"]{
+    --bg-a:#261a12;--bg-b:#120d0a;
+    --deck:#1a130e;--deck-2:#241a13;--wood-trim:#5c3d26;
+    --bezel:#8f939a;--line:rgba(207,211,217,0.14);--line-strong:rgba(199,146,86,0.42);
+    --ink:#ebe7df;--muted:#9e958a;--silver:#cfd3d9;--silver-hi:#eceef1;--bronze:#c79256;
+    --live:#6fa87a;--wait:#c79256;--off:#72695f;
+    --island:#15110e;--island-edge:rgba(207,211,217,0.20);
+    --spec-a:#cfd3d9;--spec-b:#c79256;--shadow:rgba(0,0,0,0.58);
+    --fader-track:#0e0a07;--chip:#211812;
+  }
+  [data-theme="mahogany"]{
+    --bg-a:#2c1714;--bg-b:#120908;
+    --deck:#1c100e;--deck-2:#291613;--wood-trim:#6a3228;
+    --bezel:#9a9591;--line:rgba(218,205,198,0.14);--line-strong:rgba(206,142,96,0.44);
+    --ink:#f0e6de;--muted:#a49087;--silver:#d4ccc6;--silver-hi:#f2ece7;--bronze:#ce8e60;
+    --live:#76ad82;--wait:#ce8e60;--off:#77645e;
+    --island:#170d0b;--island-edge:rgba(218,205,198,0.20);
+    --spec-a:#d4ccc6;--spec-b:#ce8e60;--shadow:rgba(0,0,0,0.62);
+    --fader-track:#100807;--chip:#241411;
+  }
+  [data-theme="marantz"]{
+    --bg-a:#d9cfc0;--bg-b:#bfb29e;
+    --deck:#e8e1d5;--deck-2:#dcd3c3;--wood-trim:#5e3e27;
+    --bezel:#6b6862;--line:rgba(52,38,26,0.14);--line-strong:rgba(138,94,50,0.48);
+    --ink:#261c14;--muted:#685b4c;--silver:#525458;--silver-hi:#2a2520;--bronze:#9c6b36;
+    --live:#4b7d57;--wait:#9c6b36;--off:#8c8071;
+    --island:#201711;--island-edge:rgba(232,225,213,0.24);
+    --spec-a:#5b5e63;--spec-b:#9c6b36;--shadow:rgba(38,26,15,0.28);
+    --fader-track:#c7bba8;--chip:#dfd7c9;
+  }
+  [data-theme="graphite"]{
+    --bg-a:#26282d;--bg-b:#111215;
+    --deck:#17181b;--deck-2:#202226;--wood-trim:#6f4b30;
+    --bezel:#9aa0a6;--line:rgba(220,224,230,0.13);--line-strong:rgba(195,148,96,0.42);
+    --ink:#eceef0;--muted:#90969e;--silver:#cfd4da;--silver-hi:#f2f4f6;--bronze:#c39460;
+    --live:#6fa87a;--wait:#c39460;--off:#686e77;
+    --island:#131417;--island-edge:rgba(220,224,230,0.18);
+    --spec-a:#cfd4da;--spec-b:#c39460;--shadow:rgba(0,0,0,0.62);
+    --fader-track:#0d0e10;--chip:#1d1f23;
+  }
+
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
-  body{min-height:100dvh;background:radial-gradient(circle at 50% 18%,#1b1638 0%,var(--bg) 62%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
-  .card{width:100%;max-width:390px;background:rgba(19,25,45,.86);border:1px solid var(--line);border-radius:26px;padding:28px 22px 24px;backdrop-filter:blur(12px);box-shadow:0 24px 60px rgba(0,0,0,.45)}
-  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}
-  .brand{font-size:18px;font-weight:700;letter-spacing:.14em;background:linear-gradient(90deg,var(--p1),var(--p2));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .badge{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);background:#0f1526;border:1px solid var(--line);border-radius:999px;padding:5px 11px}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
-  .dot.live{background:var(--ok);box-shadow:0 0 10px var(--ok)}
-  .dot.wait{background:var(--warn)}
-  .stage{display:flex;flex-direction:column;align-items:center;gap:20px;margin-bottom:22px}
-  .play-btn{position:relative;width:116px;height:116px;border-radius:50%;border:none;cursor:pointer;background:linear-gradient(135deg,var(--p1),var(--p2));display:flex;align-items:center;justify-content:center;box-shadow:0 12px 34px rgba(139,92,246,.42);transition:transform .16s ease,box-shadow .16s ease}
-  .play-btn:active{transform:scale(.94)}
-  .play-btn::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#11172a}
-  .play-btn svg{position:relative;z-index:1;width:40px;height:40px;fill:var(--text)}
-  .play-btn.active{box-shadow:0 0 0 8px rgba(34,211,238,.12),0 14px 40px rgba(34,211,238,.36)}
-  canvas{width:100%;height:56px;display:block;border-radius:12px;background:#0e1424;border:1px solid #1b243d}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-  .lbl{font-size:12px;color:var(--muted);min-width:54px}
-  input[type=range]{flex:1;accent-color:var(--p2);height:6px;cursor:pointer}
-  .val{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
-  .pills{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
-  .pill{border:1px solid var(--line);background:#0f1526;color:var(--muted);border-radius:12px;padding:9px 6px;font-size:12px;font-weight:600;cursor:pointer;text-align:center;transition:all .15s}
-  .pill.on{border-color:var(--p2);color:var(--text);background:linear-gradient(135deg,rgba(168,85,247,.22),rgba(34,211,238,.2))}
-  .meta{border-top:1px solid var(--line);padding-top:13px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
-  .meta-row{display:flex;justify-content:space-between;gap:10px}
-  .meta-row span:last-child{color:#cbd5e1;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+  body{
+    min-height:100dvh;
+    background:radial-gradient(ellipse at 50% 14%,var(--bg-a) 0%,var(--bg-b) 70%);
+    color:var(--ink);
+    font-family:Georgia,"Times New Roman",serif;
+    display:flex;flex-direction:column;align-items:center;
+    padding:76px 16px 28px;
+    transition:background .35s ease,color .25s ease;
+    overflow-x:hidden;
+  }
+  .sans{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+
+  /* ---- Dynamic Island Pop-Up (Spotify-style, morphing pill <-> card) ---- */
+  .island-backdrop{
+    position:fixed;inset:0;z-index:40;background:rgba(0,0,0,0.34);
+    opacity:0;pointer-events:none;transition:opacity .26s ease;
+  }
+  .island-backdrop.show{opacity:1;pointer-events:auto}
+
+  .island{
+    position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;
+    width:254px;height:44px;border-radius:24px;
+    background:linear-gradient(180deg,#201813 0%,var(--island) 100%);
+    border:1px solid var(--island-edge);
+    box-shadow:0 12px 32px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,255,255,0.08);
+    color:#ede9e2;overflow:hidden;
+    transition:width .36s cubic-bezier(.32,.72,0,1),height .36s cubic-bezier(.32,.72,0,1),border-radius .36s cubic-bezier(.32,.72,0,1),box-shadow .3s ease;
+    cursor:pointer;
+  }
+  .island.expanded{
+    width:min(368px,calc(100vw - 24px));
+    height:236px;
+    border-radius:26px;
+    box-shadow:0 24px 60px rgba(0,0,0,0.68),inset 0 1px 0 rgba(255,255,255,0.10);
+    cursor:default;
+  }
+  .island-mini{
+    height:44px;padding:0 13px 0 8px;
+    display:flex;align-items:center;gap:10px;
+    transition:opacity .18s ease;
+  }
+  .island.expanded .island-mini{opacity:0;pointer-events:none;position:absolute;inset:0 0 auto 0}
+  .island-logo-sm{width:28px;height:28px;flex-shrink:0;border-radius:50%;transition:transform .3s ease}
+  .island-logo-sm.pulse{animation:softPulse 2.4s ease-in-out infinite}
+  @keyframes softPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .island-mini-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+  .island-mini-title{font-size:12px;font-weight:600;letter-spacing:.04em;color:#f0ece5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .island-mini-sub{font-size:10px;color:#a59a8d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini-eq{display:flex;align-items:flex-end;gap:2px;height:14px;width:16px;flex-shrink:0}
+  .mini-eq span{width:2.5px;height:4px;border-radius:2px;background:linear-gradient(180deg,#d8dce2,#c79256);transition:height .1s linear}
+
+  .island-full{
+    opacity:0;pointer-events:none;padding:15px 16px 14px;
+    display:flex;flex-direction:column;gap:12px;height:100%;
+    transition:opacity .22s ease .10s;
+  }
+  .island.expanded .island-full{opacity:1;pointer-events:auto}
+  .isl-head{display:flex;align-items:center;gap:10px}
+  .isl-meta{flex:1;min-width:0}
+  .isl-title{font-size:13px;font-weight:600;color:#f2eee7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .isl-sub{font-size:11px;color:#9d9387;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .isl-close{
+    width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.14);
+    background:rgba(255,255,255,0.05);color:#d7d9dd;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;
+  }
+  .isl-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .isl-btn{
+    height:34px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);
+    background:#261d17;color:#e7e2da;font-size:12px;font-weight:600;letter-spacing:.04em;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .16s ease;
+  }
+  .isl-btn.on{background:linear-gradient(180deg,#8b603b,#5e3d22);border-color:#c79256;color:#fff8ee}
+  .isl-btn.muted{background:#342622;border-color:#a56f59;color:#f2d2c6}
+  .isl-vol-row{display:flex;align-items:center;gap:8px}
+  .isl-step{
+    width:26px;height:26px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);
+    background:#231b15;color:#e2ddd4;font-size:15px;line-height:1;cursor:pointer;
+  }
+  .isl-vol-val{font-size:11px;color:#d6d0c7;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+  .isl-eq-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .isl-eq{
+    height:26px;border-radius:8px;border:1px solid rgba(255,255,255,0.11);
+    background:#1f1813;color:#9d9387;font-size:11px;cursor:pointer;transition:all .14s;
+  }
+  .isl-eq.on{border-color:#c79256;color:#f3e5d2;background:rgba(199,146,86,0.20)}
+  .isl-foot{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#968b7f;padding-top:2px;border-top:1px solid rgba(255,255,255,0.08)}
+  .isl-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--off);margin-right:5px;vertical-align:middle}
+  .isl-dot.live{background:var(--live);box-shadow:0 0 8px var(--live)}
+  .isl-dot.wait{background:var(--wait)}
+
+  /* ---- Main Classic Hi-Fi Deck ---- */
+  .deck{
+    width:100%;max-width:404px;
+    background:linear-gradient(180deg,var(--deck-2) 0%,var(--deck) 100%);
+    border:1px solid var(--line);
+    border-top:3px solid var(--wood-trim);
+    border-bottom:3px solid var(--wood-trim);
+    border-radius:22px;
+    padding:20px 20px 18px;
+    box-shadow:0 24px 56px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.08);
+    transition:background .3s ease,border-color .3s ease,box-shadow .3s ease;
+  }
+  .deck-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .brand-wrap{display:flex;flex-direction:column}
+  .brand{font-size:19px;font-weight:700;letter-spacing:.18em;color:var(--silver-hi)}
+  .brand-sub{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--bronze);margin-top:2px}
+  .status-pill{
+    display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+    background:var(--chip);border:1px solid var(--line);font-size:11px;color:var(--muted);
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--off)}
+  .dot.live{background:var(--live);box-shadow:0 0 8px var(--live)}
+  .dot.wait{background:var(--wait)}
+
+  /* Classic finish selector */
+  .themes{
+    display:flex;align-items:center;gap:6px;justify-content:center;
+    padding:6px 0 4px;margin-bottom:4px;
+  }
+  .th-btn{
+    display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+    border:1px solid var(--line);background:transparent;color:var(--muted);
+    font-size:10px;letter-spacing:.06em;cursor:pointer;transition:all .16s ease;
+  }
+  .th-btn.on{border-color:var(--line-strong);color:var(--ink);background:var(--chip)}
+  .swatch{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,0.28)}
+
+  /* Circular 360° Spectrum + Round Wooden R Button */
+  .dial-stage{
+    position:relative;width:288px;height:288px;margin:4px auto 12px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #spec{position:absolute;inset:0;width:288px;height:288px;display:block}
+  .wood-btn{
+    position:relative;z-index:2;width:146px;height:146px;border-radius:50%;
+    border:none;background:transparent;padding:0;cursor:pointer;
+    box-shadow:0 14px 34px rgba(0,0,0,0.46),0 0 0 1px rgba(255,255,255,0.06);
+    transition:transform .16s ease,box-shadow .28s ease;
+  }
+  .wood-btn:active{transform:scale(0.95)}
+  .wood-btn.active{
+    box-shadow:0 14px 34px rgba(0,0,0,0.52),0 0 0 4px rgba(199,146,86,0.22),0 0 28px rgba(199,146,86,0.26);
+  }
+  .wood-btn svg{width:100%;height:100%;display:block;border-radius:50%}
+  .power-hint{
+    text-align:center;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:16px;
+  }
+  .power-hint strong{color:var(--bronze);font-weight:600}
+
+  /* Sliders (Continuous Super Ultra <-> Super Stabil + Volume) */
+  .ctrl-box{
+    background:var(--chip);border:1px solid var(--line);border-radius:14px;
+    padding:12px 14px 11px;margin-bottom:10px;
+  }
+  .ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:11px}
+  .ctrl-label{letter-spacing:.10em;text-transform:uppercase;color:var(--muted)}
+  .ctrl-read{color:var(--silver-hi);font-weight:600;font-variant-numeric:tabular-nums}
+  .ctrl-read span{color:var(--bronze);margin-left:4px;font-weight:500}
+
+  input[type=range].hifi{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;
+    background:var(--fader-track);border:1px solid var(--line);outline:none;cursor:pointer;
+  }
+  input[type=range].hifi::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;
+    background:radial-gradient(circle at 35% 32%,#f0f1f3 0%,#b8bcc2 55%,#6b6f76 100%);
+    border:1.5px solid #3a291c;box-shadow:0 2px 6px rgba(0,0,0,0.45);
+  }
+  input[type=range].hifi::-moz-range-thumb{
+    width:20px;height:20px;border-radius:50%;
+    background:radial-gradient(circle at 35% 32%,#f0f1f3 0%,#b8bcc2 55%,#6b6f76 100%);
+    border:1.5px solid #3a291c;box-shadow:0 2px 6px rgba(0,0,0,0.45);
+  }
+  .scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:6px;letter-spacing:.03em}
+
+  .eq-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 14px}
+  .eq-btn{
+    padding:7px 4px;border-radius:10px;border:1px solid var(--line);
+    background:var(--chip);color:var(--muted);font-size:11px;letter-spacing:.04em;
+    cursor:pointer;transition:all .15s ease;
+  }
+  .eq-btn.on{border-color:var(--line-strong);color:var(--ink);background:linear-gradient(180deg,rgba(199,146,86,0.22),rgba(199,146,86,0.08))}
+
+  .foot{
+    border-top:1px solid var(--line);padding-top:11px;
+    display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted);
+  }
+  .foot-row{display:flex;justify-content:space-between;gap:12px}
+  .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:225px}
+  .hint-line{margin-top:10px;text-align:center;font-size:10px;color:var(--muted);min-height:13px}
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="top">
-    <div class="brand">RESONIX</div>
-    <div class="badge"><span id="dot" class="dot"></span><span id="statusText">Siap</span></div>
+
+<div id="islandBackdrop" class="island-backdrop"></div>
+
+<!-- Spotify-style Dynamic Island Pop-Up (NO prev/next controls) -->
+<div id="island" class="island sans" role="region" aria-label="Resonix Dynamic Island">
+  <div id="islandMini" class="island-mini">
+    <svg id="islMiniLogo" class="island-logo-sm" viewBox="0 0 200 200" aria-hidden="true"></svg>
+    <div class="island-mini-text">
+      <div id="islMiniTitle" class="island-mini-title">Resonix</div>
+      <div id="islMiniSub" class="island-mini-sub">Ketuk untuk kontrol</div>
+    </div>
+    <div class="mini-eq" aria-hidden="true">
+      <span id="eqb0"></span><span id="eqb1"></span><span id="eqb2"></span><span id="eqb3"></span>
+    </div>
   </div>
-  <div class="stage">
-    <button id="playBtn" class="play-btn" aria-label="Play or Stop">
-      <svg id="iconPlay" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>
-      <svg id="iconStop" viewBox="0 0 24 24" style="display:none"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
-    </button>
-    <canvas id="wave" width="640" height="112"></canvas>
-  </div>
-  <div class="row">
-    <span class="lbl">Volume</span>
-    <input id="vol" type="range" min="0" max="150" value="100">
-    <span id="volVal" class="val">100%</span>
-  </div>
-  <div class="pills">
-    <button class="pill" data-ms="50">Ultra<br><small>50 ms</small></button>
-    <button class="pill on" data-ms="90">Normal<br><small>90 ms</small></button>
-    <button class="pill" data-ms="160">Stabil<br><small>160 ms</small></button>
-  </div>
-  <div class="meta">
-    <div class="meta-row"><span>Sumber</span><span id="devName">Menunggu koneksi</span></div>
-    <div class="meta-row"><span>Format</span><span id="fmtInfo">-</span></div>
-    <div class="meta-row"><span>Pendengar</span><span id="listenerCnt">-</span></div>
+  <div class="island-full">
+    <div class="isl-head">
+      <svg id="islFullLogo" class="island-logo-sm" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      <div class="isl-meta">
+        <div id="islTitle" class="isl-title">Resonix Audio</div>
+        <div id="islSub" class="isl-sub">Menunggu koneksi</div>
+      </div>
+      <button id="islClose" class="isl-close" aria-label="Tutup pop-up">&times;</button>
+    </div>
+    <div class="isl-actions">
+      <button id="islPower" class="isl-btn">Nyalakan</button>
+      <button id="islMute" class="isl-btn">Bisukan</button>
+    </div>
+    <div class="isl-vol-row">
+      <button id="islVolDown" class="isl-step" aria-label="Volume turun">&minus;</button>
+      <input id="islVol" class="hifi" type="range" min="0" max="150" value="100">
+      <button id="islVolUp" class="isl-step" aria-label="Volume naik">+</button>
+      <span id="islVolVal" class="isl-vol-val">100%</span>
+    </div>
+    <div class="isl-eq-row">
+      <button class="isl-eq on" data-eq="flat">Flat</button>
+      <button class="isl-eq" data-eq="warm">Warm</button>
+      <button class="isl-eq" data-eq="vocal">Vocal</button>
+      <button class="isl-eq" data-eq="bass">Bass</button>
+    </div>
+    <div class="isl-foot">
+      <span><span id="islDot" class="isl-dot"></span><span id="islStatus">Siap</span></span>
+      <span id="islDelayTxt">85 ms &middot; Cepat</span>
+    </div>
   </div>
 </div>
+
+<!-- Main Classic Hi-Fi Deck -->
+<main class="deck">
+  <header class="deck-head">
+    <div class="brand-wrap">
+      <div class="brand">RESONIX</div>
+      <div class="brand-sub sans">Classic Audio Bridge</div>
+    </div>
+    <div class="status-pill sans">
+      <span id="dot" class="dot"></span>
+      <span id="statusText">Siap</span>
+    </div>
+  </header>
+
+  <nav class="themes sans" aria-label="Gaya klasik">
+    <button class="th-btn on" data-theme="walnut"><span class="swatch" style="background:linear-gradient(135deg,#6f482c,#c79256)"></span>Walnut</button>
+    <button class="th-btn" data-theme="mahogany"><span class="swatch" style="background:linear-gradient(135deg,#6a2d24,#ce8e60)"></span>Mahogany</button>
+    <button class="th-btn" data-theme="marantz"><span class="swatch" style="background:linear-gradient(135deg,#e8e1d5,#5e3e27)"></span>Marantz</button>
+    <button class="th-btn" data-theme="graphite"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span>Graphite</button>
+  </nav>
+
+  <section class="dial-stage" aria-label="Kontrol utama dan spektrum">
+    <canvas id="spec" width="576" height="576"></canvas>
+    <button id="playBtn" class="wood-btn" aria-label="Nyalakan atau matikan audio">
+      <svg id="mainLogo" viewBox="0 0 200 200"></svg>
+    </button>
+  </section>
+  <div id="powerHint" class="power-hint sans">Ketuk logo kayu <strong>R</strong> untuk menyalakan</div>
+
+  <!-- Continuous Sliding Latency Fader: Super Ultra <-> Super Stabil -->
+  <div class="ctrl-box sans">
+    <div class="ctrl-top">
+      <span class="ctrl-label">Stabilitas / Buffer</span>
+      <span class="ctrl-read"><span id="delayMs" style="color:var(--silver-hi);margin:0">85</span> ms<span id="delayTier">&middot; Cepat</span></span>
+    </div>
+    <input id="delaySlider" class="hifi" type="range" min="25" max="240" step="5" value="85">
+    <div class="scale">
+      <span>Super Ultra</span>
+      <span>Seimbang</span>
+      <span>Super Stabil</span>
+    </div>
+  </div>
+
+  <!-- Classic Volume Fader -->
+  <div class="ctrl-box sans">
+    <div class="ctrl-top">
+      <span class="ctrl-label">Volume</span>
+      <span id="volVal" class="ctrl-read">100%</span>
+    </div>
+    <input id="vol" class="hifi" type="range" min="0" max="150" value="100">
+  </div>
+
+  <!-- Analog Tone / EQ Presets -->
+  <div class="eq-strip sans" role="group" aria-label="Tone EQ">
+    <button class="eq-btn on" data-eq="flat">Flat</button>
+    <button class="eq-btn" data-eq="warm">Warm</button>
+    <button class="eq-btn" data-eq="vocal">Vocal</button>
+    <button class="eq-btn" data-eq="bass">Bass</button>
+  </div>
+
+  <footer class="foot sans">
+    <div class="foot-row"><span>Sumber</span><span id="devName">Menunggu koneksi</span></div>
+    <div class="foot-row"><span>Format</span><span id="fmtInfo">48.0 kHz &middot; Stereo 16-bit</span></div>
+    <div class="foot-row"><span>Pendengar</span><span id="listenerCnt">-</span></div>
+  </footer>
+  <div id="hintLine" class="hint-line sans"></div>
+</main>
+
 <script>
 (() => {
+  /* Build shared Walnut-Wood + Brushed-Silver rightward-wave 'R' medallion SVG */
+  function medallionInner(uid) {
+    return (
+      '<defs>' +
+        '<radialGradient id="bz' + uid + '" cx="28%" cy="22%" r="78%">' +
+          '<stop offset="0%" stop-color="#e9ebee"/>' +
+          '<stop offset="42%" stop-color="#9ca0a7"/>' +
+          '<stop offset="78%" stop-color="#5d6066"/>' +
+          '<stop offset="100%" stop-color="#c9ccd1"/>' +
+        '</radialGradient>' +
+        '<radialGradient id="wd' + uid + '" cx="34%" cy="28%" r="74%">' +
+          '<stop offset="0%" stop-color="#6b472d"/>' +
+          '<stop offset="56%" stop-color="#3f2718"/>' +
+          '<stop offset="100%" stop-color="#22150d"/>' +
+        '</radialGradient>' +
+        '<linearGradient id="sl' + uid + '" x1="0%" y1="0%" x2="80%" y2="100%">' +
+          '<stop offset="0%" stop-color="#f2f3f5"/>' +
+          '<stop offset="58%" stop-color="#cfd3d8"/>' +
+          '<stop offset="100%" stop-color="#9fa4ac"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="br' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
+          '<stop offset="0%" stop-color="#e3be8e"/>' +
+          '<stop offset="100%" stop-color="#b47d43"/>' +
+        '</linearGradient>' +
+        '<clipPath id="cl' + uid + '"><circle cx="100" cy="100" r="82"/></clipPath>' +
+      '</defs>' +
+      '<circle cx="100" cy="100" r="97" fill="url(#bz' + uid + ')"/>' +
+      '<circle cx="100" cy="100" r="84" fill="#170f0a"/>' +
+      '<circle cx="100" cy="100" r="82" fill="url(#wd' + uid + ')"/>' +
+      /* Organic wood-grain rings curving around the central R contour */
+      '<g clip-path="url(#cl' + uid + ')" fill="none" stroke-linecap="round" opacity="0.46">' +
+        '<path d="M12,62 C64,46 112,48 164,74 C178,82 186,92 192,102" stroke="#1f120a" stroke-width="4.2"/>' +
+        '<path d="M10,82 C52,66 116,60 156,90 C172,104 176,120 188,136" stroke="#855a3b" stroke-width="2.1"/>' +
+        '<path d="M12,106 C58,92 104,88 144,114 C162,126 170,148 186,162" stroke="#1c1009" stroke-width="3.6"/>' +
+        '<path d="M14,132 C54,118 98,118 134,144 C150,156 164,168 180,178" stroke="#7d5336" stroke-width="2.2"/>' +
+        '<path d="M22,158 C64,144 108,148 146,174" stroke="#1b0f08" stroke-width="3.4"/>' +
+        '<path d="M28,42 C72,30 124,34 172,58" stroke="#81583a" stroke-width="1.9"/>' +
+        '<ellipse cx="100" cy="96" rx="46" ry="38" stroke="#26160c" stroke-width="2.6"/>' +
+        '<ellipse cx="100" cy="96" rx="28" ry="22" stroke="#7f5639" stroke-width="1.7"/>' +
+      '</g>' +
+      /* Engraved R shadow + brushed silver R + warm bronze rightward waves */
+      '<g transform="translate(1.5,3)" fill="none" stroke="#140b06" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">' +
+        '<path d="M62,56 L62,146" stroke-width="15"/>' +
+        '<path d="M62,56 C108,52 132,62 132,82 C132,100 112,108 82,109" stroke-width="14"/>' +
+        '<path d="M92,109 C106,120 120,134 133,147" stroke-width="14"/>' +
+        '<path d="M80,79 C94,73 106,75 113,84" stroke-width="8"/>' +
+        '<path d="M137,64 C147,76 148,93 138,106" stroke-width="7.5"/>' +
+        '<path d="M149,73 C156,82 156,92 149,101" stroke-width="5.2"/>' +
+      '</g>' +
+      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M62,56 L62,146" stroke="url(#sl' + uid + ')" stroke-width="14.5"/>' +
+        '<path d="M62,56 C108,52 132,62 132,82 C132,100 112,108 82,109" stroke="url(#sl' + uid + ')" stroke-width="13.5"/>' +
+        '<path d="M92,109 C106,120 120,134 133,147" stroke="url(#sl' + uid + ')" stroke-width="13.5"/>' +
+        '<path d="M80,79 C94,73 106,75 113,84" stroke="url(#br' + uid + ')" stroke-width="7.5"/>' +
+        '<path d="M137,64 C147,76 148,93 138,106" stroke="url(#br' + uid + ')" stroke-width="7.2"/>' +
+        '<path d="M149,73 C156,82 156,92 149,101" stroke="url(#br' + uid + ')" stroke-width="5.0"/>' +
+      '</g>'
+    );
+  }
+
+  document.getElementById('mainLogo').innerHTML = medallionInner('m');
+  document.getElementById('islMiniLogo').innerHTML = medallionInner('s');
+  document.getElementById('islFullLogo').innerHTML = medallionInner('f');
+
+  const EQ_PRESETS = {
+    flat:  { low: 0,   high: 0   },
+    warm:  { low: 3.5, high: -2.0 },
+    vocal: { low: -2.5, high: 3.5 },
+    bass:  { low: 6.5, high: 0.5 },
+  };
+
+  function delayTierName(ms) {
+    if (ms <= 50)  return 'Super Ultra';
+    if (ms <= 85)  return 'Cepat';
+    if (ms <= 135) return 'Seimbang';
+    if (ms <= 185) return 'Stabil';
+    return 'Super Stabil';
+  }
+
+  const root = document.documentElement;
   const playBtn = document.getElementById('playBtn');
-  const iconPlay = document.getElementById('iconPlay');
-  const iconStop = document.getElementById('iconStop');
   const dot = document.getElementById('dot');
   const statusText = document.getElementById('statusText');
+  const powerHint = document.getElementById('powerHint');
   const devName = document.getElementById('devName');
   const fmtInfo = document.getElementById('fmtInfo');
   const listenerCnt = document.getElementById('listenerCnt');
+  const hintLine = document.getElementById('hintLine');
+  const delaySlider = document.getElementById('delaySlider');
+  const delayMs = document.getElementById('delayMs');
+  const delayTier = document.getElementById('delayTier');
   const vol = document.getElementById('vol');
   const volVal = document.getElementById('volVal');
-  const canvas = document.getElementById('wave');
+  const canvas = document.getElementById('spec');
   const ctx2d = canvas.getContext('2d');
 
+  // Dynamic Island elements
+  const island = document.getElementById('island');
+  const islandBackdrop = document.getElementById('islandBackdrop');
+  const islMini = document.getElementById('islandMini');
+  const islMiniLogo = document.getElementById('islMiniLogo');
+  const islMiniTitle = document.getElementById('islMiniTitle');
+  const islMiniSub = document.getElementById('islMiniSub');
+  const islTitle = document.getElementById('islTitle');
+  const islSub = document.getElementById('islSub');
+  const islClose = document.getElementById('islClose');
+  const islPower = document.getElementById('islPower');
+  const islMute = document.getElementById('islMute');
+  const islVol = document.getElementById('islVol');
+  const islVolVal = document.getElementById('islVolVal');
+  const islVolDown = document.getElementById('islVolDown');
+  const islVolUp = document.getElementById('islVolUp');
+  const islDot = document.getElementById('islDot');
+  const islStatus = document.getElementById('islStatus');
+  const islDelayTxt = document.getElementById('islDelayTxt');
+  const eqBars = [0, 1, 2, 3].map(i => document.getElementById('eqb' + i));
+
   let running = false;
+  let muted = false;
+  let lastVolume = 100;
+  let currentEq = 'flat';
+  let currentDevice = 'Menunggu koneksi';
   let ws = null;
   let audioCtx = null;
+  let lowFilter = null;
+  let highFilter = null;
   let gainNode = null;
   let analyser = null;
+  let freqData = null;
   let sampleRate = 48000;
   let nextTime = 0;
-  let targetDelay = 0.09;
+  let targetDelay = Number(delaySlider.value) / 1000;
   let reconnectTimer = null;
   let wakeLock = null;
   let rafId = 0;
 
-  function setStatus(mode, text) {
-    dot.className = 'dot ' + (mode === 'live' ? 'live' : mode === 'wait' ? 'wait' : '');
-    statusText.textContent = text;
+  const BARS = 64;
+  const smoothBars = new Float32Array(BARS);
+
+  function getCssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
   }
 
-  function updateIcons() {
-    playBtn.classList.toggle('active', running);
-    iconPlay.style.display = running ? 'none' : 'block';
-    iconStop.style.display = running ? 'block' : 'none';
-  }
-
-  function drawIdle() {
-    const w = canvas.width, h = canvas.height;
-    ctx2d.clearRect(0, 0, w, h);
-    ctx2d.strokeStyle = 'rgba(136,146,176,0.28)';
-    ctx2d.lineWidth = 3;
-    ctx2d.beginPath();
-    ctx2d.moveTo(0, h / 2);
-    ctx2d.lineTo(w, h / 2);
-    ctx2d.stroke();
-  }
-
-  function drawWave() {
-    if (!running || !analyser) { drawIdle(); return; }
-    const data = new Uint8Array(analyser.fftSize);
-    analyser.getByteTimeDomainData(data);
-    const w = canvas.width, h = canvas.height;
-    ctx2d.clearRect(0, 0, w, h);
-    const grad = ctx2d.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, '#a855f7');
-    grad.addColorStop(1, '#22d3ee');
-    ctx2d.strokeStyle = grad;
-    ctx2d.lineWidth = 3;
-    ctx2d.beginPath();
-    const step = w / data.length;
-    for (let i = 0; i < data.length; i++) {
-      const y = (data[i] / 128.0) * (h / 2);
-      if (i === 0) ctx2d.moveTo(0, y);
-      else ctx2d.lineTo(i * step, y);
+  function applyTheme(name) {
+    const allowed = ['walnut', 'mahogany', 'marantz', 'graphite'];
+    const th = allowed.includes(name) ? name : 'walnut';
+    root.setAttribute('data-theme', th);
+    document.querySelectorAll('.th-btn').forEach(b => b.classList.toggle('on', b.dataset.theme === th));
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', th === 'marantz' ? '#d9cfc0' : th === 'mahogany' ? '#1c100e' : th === 'graphite' ? '#17181b' : '#17110d');
     }
+    try { localStorage.setItem('resonix_theme', th); } catch (_) {}
+    drawDial();
+  }
+
+  function setStatus(mode, text) {
+    const cls = mode === 'live' ? 'live' : mode === 'wait' ? 'wait' : '';
+    dot.className = 'dot ' + cls;
+    islDot.className = 'isl-dot ' + cls;
+    statusText.textContent = text;
+    islStatus.textContent = text;
+    islMiniTitle.textContent = mode === 'live' ? 'Resonix · Live' : 'Resonix';
+    islMiniSub.textContent = mode === 'live' ? currentDevice : text;
+    islMiniLogo.classList.toggle('pulse', mode === 'live');
+  }
+
+  function updatePowerUI() {
+    playBtn.classList.toggle('active', running);
+    islPower.classList.toggle('on', running);
+    islPower.textContent = running ? 'Matikan' : 'Nyalakan';
+    powerHint.innerHTML = running
+      ? 'Aktif &mdash; ketuk logo <strong>R</strong> untuk mematikan'
+      : 'Ketuk logo kayu <strong>R</strong> untuk menyalakan';
+  }
+
+  function setVolume(valPct) {
+    const v = Math.max(0, Math.min(150, Math.round(Number(valPct))));
+    vol.value = String(v);
+    islVol.value = String(v);
+    volVal.textContent = v + '%';
+    islVolVal.textContent = v + '%';
+    if (v > 0) {
+      lastVolume = v;
+      if (muted) {
+        muted = false;
+        islMute.classList.remove('muted');
+        islMute.textContent = 'Bisukan';
+      }
+    }
+    if (gainNode) {
+      gainNode.gain.value = muted ? 0 : (v / 100);
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    islMute.classList.toggle('muted', muted);
+    islMute.textContent = muted ? 'Bunyikan' : 'Bisukan';
+    if (gainNode) {
+      gainNode.gain.value = muted ? 0 : (Number(vol.value) / 100);
+    }
+    if (!muted && Number(vol.value) === 0) {
+      setVolume(lastVolume || 100);
+    }
+  }
+
+  function applyEq(presetName) {
+    const p = EQ_PRESETS[presetName] || EQ_PRESETS.flat;
+    currentEq = presetName;
+    document.querySelectorAll('.eq-btn,.isl-eq').forEach(b => b.classList.toggle('on', b.dataset.eq === presetName));
+    if (lowFilter) lowFilter.gain.value = p.low;
+    if (highFilter) highFilter.gain.value = p.high;
+    try { localStorage.setItem('resonix_eq', presetName); } catch (_) {}
+  }
+
+  function applyDelay(ms) {
+    const v = Math.max(25, Math.min(240, Number(ms)));
+    targetDelay = v / 1000;
+    const tier = delayTierName(v);
+    delayMs.textContent = String(v);
+    delayTier.textContent = ' · ' + tier;
+    islDelayTxt.textContent = v + ' ms · ' + tier;
+    try { localStorage.setItem('resonix_delay', String(v)); } catch (_) {}
+  }
+
+  function drawDial() {
+    const w = canvas.width, h = canvas.height;
+    const cx = w / 2, cy = h / 2;
+    const baseR = 166;
+    const maxLen = 88;
+    const specA = getCssVar('--spec-a') || '#cfd3d9';
+    const specB = getCssVar('--spec-b') || '#c79256';
+    const mutedCol = getCssVar('--muted') || '#9e958a';
+
+    ctx2d.clearRect(0, 0, w, h);
+
+    // Subtle analog dial ring
+    ctx2d.strokeStyle = 'rgba(207,211,217,0.16)';
+    ctx2d.lineWidth = 2;
+    ctx2d.beginPath();
+    ctx2d.arc(cx, cy, baseR - 6, 0, Math.PI * 2);
     ctx2d.stroke();
-    rafId = requestAnimationFrame(drawWave);
+
+    if (running && analyser && freqData) {
+      analyser.getByteFrequencyData(freqData);
+    }
+
+    // 64 radial bars around the wooden R medallion
+    let eqEnergy = [0, 0, 0, 0];
+    for (let i = 0; i < BARS; i++) {
+      let target = 0;
+      if (running && freqData) {
+        // Mirror across left/right halves for classic symmetrical hi-fi balance
+        const halfIdx = i < BARS / 2 ? i : (BARS - 1 - i);
+        const bin = Math.min(freqData.length - 1, Math.floor(halfIdx * 2.2) + 1);
+        target = freqData[bin] / 255.0;
+        if (i < 4) eqEnergy[i] = target;
+      }
+      smoothBars[i] = smoothBars[i] * 0.72 + target * 0.28;
+      if (smoothBars[i] < 0.008) smoothBars[i] = 0;
+
+      const angle = (i / BARS) * Math.PI * 2 - Math.PI / 2;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const isMajor = (i % 8 === 0);
+      const len = running
+        ? (10 + Math.pow(smoothBars[i], 1.15) * maxLen)
+        : (isMajor ? 14 : 6);
+
+      const x1 = cx + cos * baseR;
+      const y1 = cy + sin * baseR;
+      const x2 = cx + cos * (baseR + len);
+      const y2 = cy + sin * (baseR + len);
+
+      ctx2d.beginPath();
+      ctx2d.moveTo(x1, y1);
+      ctx2d.lineTo(x2, y2);
+      ctx2d.lineCap = 'round';
+      ctx2d.lineWidth = running ? 4.5 : (isMajor ? 3 : 2);
+      if (running) {
+        const barGrad = ctx2d.createLinearGradient(x1, y1, x2, y2);
+        barGrad.addColorStop(0, specA);
+        barGrad.addColorStop(1, specB);
+        ctx2d.strokeStyle = barGrad;
+        ctx2d.globalAlpha = 0.42 + smoothBars[i] * 0.58;
+      } else {
+        ctx2d.strokeStyle = mutedCol;
+        ctx2d.globalAlpha = isMajor ? 0.55 : 0.28;
+      }
+      ctx2d.stroke();
+    }
+    ctx2d.globalAlpha = 1;
+
+    // Mirror real energy to the 4 mini EQ bars inside the Dynamic Island pill
+    for (let k = 0; k < 4; k++) {
+      const hPx = running ? Math.round(4 + Math.min(1, eqEnergy[k] * 1.45) * 10) : 4;
+      eqBars[k].style.height = hPx + 'px';
+    }
+
+    if (running) {
+      rafId = requestAnimationFrame(drawDial);
+    }
   }
 
   function setupAudio() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       audioCtx = new AC({ latencyHint: 'interactive' });
+      lowFilter = audioCtx.createBiquadFilter();
+      lowFilter.type = 'lowshelf';
+      lowFilter.frequency.value = 140;
+      highFilter = audioCtx.createBiquadFilter();
+      highFilter.type = 'highshelf';
+      highFilter.frequency.value = 4500;
       gainNode = audioCtx.createGain();
-      gainNode.gain.value = Number(vol.value) / 100;
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.72;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+
+      lowFilter.connect(highFilter);
+      highFilter.connect(gainNode);
       gainNode.connect(analyser);
       analyser.connect(audioCtx.destination);
+
+      applyEq(currentEq);
+      gainNode.gain.value = muted ? 0 : (Number(vol.value) / 100);
     }
     if (audioCtx.state === 'suspended') {
       audioCtx.resume().catch(() => {});
@@ -628,8 +1170,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const now = audioCtx.currentTime;
     if (nextTime < now + 0.01) {
       nextTime = now + targetDelay;
-    } else if (nextTime > now + targetDelay + 0.12) {
-      // Drift too far ahead: drop chunk and snap back
+    } else if (nextTime > now + targetDelay + 0.14) {
       nextTime = now + targetDelay;
       return;
     }
@@ -644,7 +1185,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     }
     const src = audioCtx.createBufferSource();
     src.buffer = buf;
-    src.connect(gainNode);
+    src.connect(lowFilter);
     src.start(nextTime);
     nextTime += buf.duration;
   }
@@ -665,17 +1206,26 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function updateMediaSession(title) {
     try {
-      if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: title || 'Resonix', artist: 'Laptop Audio' });
-        navigator.mediaSession.setActionHandler('play', () => { if (!running) start(); });
-        navigator.mediaSession.setActionHandler('pause', () => { if (running) stop(); });
-      }
+      if (!('mediaSession' in navigator)) return;
+      const svgArt = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + medallionInner('ms') + '</svg>';
+      const artUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgArt);
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: 'Resonix Live',
+        artist: title || 'Laptop Audio',
+        artwork: [{ src: artUrl, sizes: '200x200', type: 'image/svg+xml' }],
+      });
+      navigator.mediaSession.setActionHandler('play', () => { if (!running) start(); });
+      navigator.mediaSession.setActionHandler('pause', () => { if (running) stop(); });
+      ['previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto'].forEach(act => {
+        try { navigator.mediaSession.setActionHandler(act, null); } catch (_) {}
+      });
     } catch (_) {}
   }
 
   function connectWs() {
     if (!running) return;
     setStatus('wait', 'Menyambung...');
+    hintLine.textContent = '';
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const sock = new WebSocket(`${proto}//${location.host}/ws`);
     sock.binaryType = 'arraybuffer';
@@ -693,13 +1243,21 @@ PLAYER_HTML = r"""<!DOCTYPE html>
           const msg = JSON.parse(ev.data);
           if (msg.type === 'config') {
             sampleRate = msg.sampleRate || 48000;
-            devName.textContent = msg.device || 'Default Audio';
-            fmtInfo.textContent = `${(sampleRate / 1000).toFixed(1)} kHz · Stereo 16-bit`;
-            if (typeof msg.listeners === 'number') listenerCnt.textContent = String(msg.listeners);
-            updateMediaSession(msg.device || 'Resonix');
+            currentDevice = msg.device || 'Default Audio';
+            devName.textContent = currentDevice;
+            islTitle.textContent = currentDevice;
+            islSub.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · Stereo 16-bit';
+            fmtInfo.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · Stereo 16-bit';
+            if (typeof msg.listeners === 'number') {
+              listenerCnt.textContent = String(msg.listeners);
+              islSub.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · ' + msg.listeners + ' pendengar';
+            }
+            if (running) setStatus('live', 'Live');
+            updateMediaSession(currentDevice);
             nextTime = 0;
           } else if (msg.type === 'stats' && typeof msg.listeners === 'number') {
             listenerCnt.textContent = String(msg.listeners);
+            islSub.textContent = (sampleRate / 1000).toFixed(1) + ' kHz · ' + msg.listeners + ' pendengar';
           }
         } catch (_) {}
       } else if (ev.data instanceof ArrayBuffer) {
@@ -719,22 +1277,22 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     };
 
     sock.onerror = () => {
-      setStatus('wait', 'Koneksi gagal, coba lagi...');
+      hintLine.textContent = 'Koneksi terputus — mencoba menyambung ulang...';
       try { sock.close(); } catch (_) {}
     };
   }
 
   function start() {
     running = true;
-    updateIcons();
+    updatePowerUI();
     setupAudio();
     if (audioCtx && audioCtx.state === 'suspended') {
-      setStatus('wait', 'Ketuk lagi untuk izinkan audio');
+      hintLine.textContent = 'Ketuk sekali lagi jika browser meminta izin suara.';
     }
     requestWakeLock();
     connectWs();
     cancelAnimationFrame(rafId);
-    rafId = requestAnimationFrame(drawWave);
+    rafId = requestAnimationFrame(drawDial);
   }
 
   function stop() {
@@ -743,26 +1301,56 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     releaseWakeLock();
     cancelAnimationFrame(rafId);
-    drawIdle();
-    updateIcons();
+    smoothBars.fill(0);
+    drawDial();
+    updatePowerUI();
+    hintLine.textContent = '';
     setStatus('', 'Berhenti');
   }
 
+  function expandIsland(open) {
+    island.classList.toggle('expanded', open);
+    islandBackdrop.classList.toggle('show', open);
+  }
+
+  // Event bindings
   playBtn.addEventListener('click', () => running ? stop() : start());
-  vol.addEventListener('input', () => {
-    volVal.textContent = `${vol.value}%`;
-    if (gainNode) gainNode.gain.value = Number(vol.value) / 100;
+  islPower.addEventListener('click', () => running ? stop() : start());
+  islMute.addEventListener('click', toggleMute);
+  islMini.addEventListener('click', () => expandIsland(true));
+  islClose.addEventListener('click', (e) => { e.stopPropagation(); expandIsland(false); });
+  islandBackdrop.addEventListener('click', () => expandIsland(false));
+
+  vol.addEventListener('input', () => setVolume(vol.value));
+  islVol.addEventListener('input', () => setVolume(islVol.value));
+  islVolDown.addEventListener('click', () => setVolume(Number(vol.value) - 10));
+  islVolUp.addEventListener('click', () => setVolume(Number(vol.value) + 10));
+
+  delaySlider.addEventListener('input', () => applyDelay(delaySlider.value));
+
+  document.querySelectorAll('.eq-btn,.isl-eq').forEach(btn => {
+    btn.addEventListener('click', () => applyEq(btn.dataset.eq));
   });
-  document.querySelectorAll('.pill').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.pill').forEach(b => b.classList.remove('on'));
-      btn.classList.add('on');
-      targetDelay = Number(btn.dataset.ms) / 1000;
-      nextTime = 0;
-    });
+  document.querySelectorAll('.th-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
   });
 
-  drawIdle();
+  // Restore saved preferences
+  try {
+    const savedTheme = localStorage.getItem('resonix_theme');
+    if (savedTheme) applyTheme(savedTheme);
+    const savedEq = localStorage.getItem('resonix_eq');
+    if (savedEq && EQ_PRESETS[savedEq]) applyEq(savedEq);
+    const savedDelay = localStorage.getItem('resonix_delay');
+    if (savedDelay) {
+      delaySlider.value = savedDelay;
+      applyDelay(savedDelay);
+    }
+  } catch (_) {}
+
+  updatePowerUI();
+  applyDelay(delaySlider.value);
+  drawDial();
 })();
 </script>
 </body>
@@ -1237,7 +1825,7 @@ def main() -> int:
     if not args.no_qr:
         qr_matrix = encode_qr(url)
         sys.stdout.write("\n")
-        sys.stdout.write("  \x1b[36mRESONIX\x1b[0m  \x1b[90mlaptop -> hp\x1b[0m\n\n")
+        sys.stdout.write("  \x1b[33mRESONIX\x1b[0m  \x1b[90mlaptop -> hp\x1b[0m\n\n")
         sys.stdout.write(render_qr_terminal(qr_matrix) + "\n\n")
         sys.stdout.write(f"  \x1b[97m{url}\x1b[0m  \x1b[90m({primary_label})\x1b[0m\n")
         for alt_ip, alt_label in ips[1:]:
