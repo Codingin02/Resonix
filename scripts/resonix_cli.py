@@ -429,7 +429,7 @@ class ResonixApp:
         rate_khz = rate_hz / 1000.0
         print(f"  {C_DIM}Sumber     {C_RST}{st['device']} ({rate_khz:.1f} kHz · 32-bit float · {ch_lbl})")
         if rate_hz <= 48000:
-            print(f"  {C_DIM}Info       Surround 3D terbuka otomatis saat 4 device scan QR di atas{C_RST}")
+            print(f"  {C_DIM}Info       Surround 3D terbuka otomatis mulai 2 device scan QR (2/3/4+ HP){C_RST}")
         print(f"  {C_DIM}Pendengar  {C_RST}{st['listeners']}  {C_DIM}·  mode {st.get('mode', 'stereo')}  ·  'qr' / 'status' / 'stop 4'{C_RST}")
         print()
 

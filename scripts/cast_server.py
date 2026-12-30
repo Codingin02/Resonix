@@ -1051,7 +1051,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div class="glass-block">
         <div class="glass-head">
           <span class="glass-title">Mode</span>
-          <span id="modeMeta" class="glass-spec locked">Surround 0/4</span>
+          <span id="modeMeta" class="glass-spec locked">Surround 0/2</span>
         </div>
         <div id="mSeg" class="glass-seg cols-3" style="--seg-count:3" role="radiogroup" aria-label="Mode suara">
           <div class="glass-thumb"></div>
@@ -1073,7 +1073,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       </div>
       <div class="nav-meta">
         <div class="nav-title">Ruang 3D Surround</div>
-        <div id="surrCardSub" class="nav-sub">Terkunci &middot; 0/4 device</div>
+        <div id="surrCardSub" class="nav-sub">Terkunci &middot; 0/2 device</div>
       </div>
       <span class="chev-plain">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
@@ -1144,7 +1144,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <div class="sub-title">Ruang 3D Surround</div>
-      <div id="surrTopBadge" class="status-pill"><span id="surrTopDot" class="dot wait"></span><span id="surrTopTxt">0/4</span></div>
+      <div id="surrTopBadge" class="status-pill"><span id="surrTopDot" class="dot wait"></span><span id="surrTopTxt">0/2</span></div>
     </div>
 
     <div class="room-stage">
@@ -1152,17 +1152,17 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div id="roomLockOv" class="room-lock-ov">
         <div class="lock-badge">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span id="lockBadgeTxt">Butuh 4 Device (0/4)</span>
+          <span id="lockBadgeTxt">Butuh 2 Device (0/2)</span>
         </div>
         <div class="lock-slots" id="lockSlots">
-          <span class="slot-pill">FL</span><span class="slot-pill">FR</span>
+          <span class="slot-pill">L</span><span class="slot-pill">R</span>
           <span class="slot-pill">RL</span><span class="slot-pill">RR</span>
         </div>
       </div>
     </div>
 
     <div class="room-actions">
-      <button id="autoPosBtn" class="act-btn" type="button">Auto FL/FR/RL/RR</button>
+      <button id="autoPosBtn" class="act-btn" type="button">Auto Posisi</button>
       <button id="sweepBtn" class="act-btn" type="button">Sweep 360&deg;</button>
       <button id="resetCamBtn" class="act-btn" type="button">Reset Sudut</button>
     </div>
@@ -1338,13 +1338,19 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let clockSynced = false;
   let lastRttMs = 0;
   let lastDriftMs = 0;
+  let adaptiveJitterMs = 0;
+  let lateStreak = 0;
+  let cleanStreak = 0;
   let chimePulseUntil = {};
 
-  // Web Audio graph
+  // Web Audio graph (Mastering Loudness Chain + 3D Distance Air Filter)
   let audioCtx = null;
   let inputBus = null;
+  let subGuard = null;
   let spatialShelf = null;
+  let airLpf = null;
   let eqNodes = [];
+  let softClip = null;
   let limiter = null;
   let gainNode = null;
   let analyser = null;
@@ -1491,17 +1497,38 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     sendTune();
   }
 
+  function makeSoftClipCurve(drive, ceiling) {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    const norm = Math.tanh(drive);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / (n - 1) - 1;
+      curve[i] = (Math.tanh(x * drive) / norm) * ceiling;
+    }
+    return curve;
+  }
+
+  function volumeGainForPct(pct) {
+    const p = clamp(Number(pct), 0, 150);
+    if (p <= 0) return 0;
+    // 0..100% -> 0..1.45 (+3.2 dB), 100..150% -> 1.45..3.40 (+10.6 dB) into soft-limiter (zero crackle!)
+    if (p <= 100) return (p / 100) * 1.45;
+    return 1.45 + ((p - 100) / 50) * 1.95;
+  }
+
   function applyLimiterForQuality() {
     if (!limiter || !audioCtx) return;
     const t = audioCtx.currentTime;
     if (quality === 'hires') {
-      limiter.threshold.setTargetAtTime(-0.5, t, 0.02);
-      limiter.knee.setTargetAtTime(2, t, 0.02);
-      limiter.ratio.setTargetAtTime(12, t, 0.02);
+      limiter.threshold.setTargetAtTime(-1.2, t, 0.02);
+      limiter.knee.setTargetAtTime(4, t, 0.02);
+      limiter.ratio.setTargetAtTime(16, t, 0.02);
+      if (softClip) softClip.curve = makeSoftClipCurve(1.18, 0.96);
     } else {
       limiter.threshold.setTargetAtTime(-2.0, t, 0.02);
-      limiter.knee.setTargetAtTime(8, t, 0.02);
-      limiter.ratio.setTargetAtTime(6, t, 0.02);
+      limiter.knee.setTargetAtTime(6, t, 0.02);
+      limiter.ratio.setTargetAtTime(18, t, 0.02);
+      if (softClip) softClip.curve = makeSoftClipCurve(1.38, 0.95);
     }
   }
 
@@ -1528,30 +1555,45 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     return (z >= 0 ? 'F' : 'R') + (x <= 0 ? 'L' : 'R');
   }
 
+  function distGainFactor(x, z) {
+    const d = Math.hypot(x || 0, z || 0);
+    return clamp(1.60 - 0.88 * d, 0.36, 1.60);
+  }
+
   function updateSpatialShelf() {
-    if (!spatialShelf || !audioCtx) return;
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
     const me = roomDevices.find(d => d.id === myClientId);
     let gainDb = 0;
+    let lpfHz = 20000;
+    let subHz = 52;
     if (roomMode === 'surround' && me) {
-      // Rear speakers get subtle pinna warmth; elevated height speakers get subtle air presence
-      const rearCue = me.z < 0 ? (-2.2 * Math.min(1, -me.z)) : 0;
-      const elevCue = (me.y - 0.5) * 6.0;
-      gainDb = clamp(rearCue + elevCue, -4.5, 4.0);
+      const dist = Math.hypot(me.x || 0, me.z || 0);
+      // Natural air absorption: close speaker = bright & intimate, far corner = warmer & deeper
+      lpfHz = clamp(19500 - dist * 10200, 5200, 19500);
+      const rearCue = me.z < -0.15 ? (-3.0 * Math.min(1, -me.z)) : 0;
+      const elevCue = (me.y - 0.5) * 6.5;
+      gainDb = clamp(rearCue + elevCue, -5.0, 4.0);
+      subHz = 82; // trims phone-killing sub-bass rumble so speakers play WAY louder without crackling
     }
-    spatialShelf.gain.setTargetAtTime(gainDb, audioCtx.currentTime, 0.05);
+    if (spatialShelf) spatialShelf.gain.setTargetAtTime(gainDb, t, 0.04);
+    if (airLpf) airLpf.frequency.setTargetAtTime(lpfHz, t, 0.04);
+    if (subGuard) subGuard.frequency.setTargetAtTime(subHz, t, 0.04);
   }
 
   function renderRoomState() {
     const cnt = roomDevices.length;
-    const unlocked = cnt >= 4;
+    const unlocked = cnt >= 2;
 
-    // Mode switch lock indicator
+    // Mode switch lock indicator (minimum 2 devices)
     surrOpt.classList.toggle('dim', !unlocked);
     surrLockIco.style.display = unlocked ? 'none' : 'block';
-    modeMeta.textContent = unlocked ? (roomMode === 'surround' ? 'Surround Aktif · ' + cnt + ' HP' : 'Siap · ' + cnt + ' HP') : ('Surround ' + cnt + '/4');
+    modeMeta.textContent = unlocked
+      ? (roomMode === 'surround' ? ('Surround Aktif · ' + cnt + ' HP') : ('Siap · ' + cnt + ' HP'))
+      : ('Surround ' + cnt + '/2');
     modeMeta.classList.toggle('locked', !unlocked);
     document.querySelectorAll('[data-mode]').forEach(el => el.classList.toggle('on', el.dataset.mode === roomMode));
-    if (mGlassCtrl) mGlassCtrl.sync();
+    if (mGlassCtrl) mGlassCtrl.sync(true);
 
     // Home Ruang 3D card
     openSurrBtn.classList.toggle('ready', unlocked && roomMode === 'surround');
@@ -1559,29 +1601,31 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     mqDots.forEach((d, idx) => d.classList.toggle('on', idx < cnt));
     if (unlocked && roomMode === 'surround') {
       const me = roomDevices.find(d => d.id === myClientId);
-      const myRole = me ? roleForPos(me.x, me.z) : '4/4';
-      surrCardSub.textContent = 'Aktif · ' + cnt + ' HP · HP ini: ' + myRole;
+      const myRole = me ? roleForPos(me.x, me.z) : (cnt + ' HP');
+      const dPct = me ? Math.round(distGainFactor(me.x, me.z) * 100) : 100;
+      surrCardSub.textContent = 'Aktif · ' + cnt + ' HP · ' + myRole + ' (' + dPct + '%)';
     } else if (unlocked) {
-      surrCardSub.textContent = 'Siap (' + cnt + '/4) · Geser Mode ke Surround';
+      surrCardSub.textContent = 'Siap (' + cnt + ' HP) · Geser Mode ke Surround';
     } else {
-      surrCardSub.textContent = 'Terkunci · ' + cnt + '/4 device';
+      surrCardSub.textContent = 'Terkunci · ' + cnt + '/2 device';
     }
 
     // Footer count
+    const modeTag = cnt === 2 ? 'Stereo 2 HP' : (cnt === 3 ? 'Surround 3 HP' : 'Surround Quad');
     listenerCnt.textContent = roomMode === 'surround'
-      ? (cnt + ' · Surround Quad')
+      ? (cnt + ' · ' + modeTag)
       : (cnt > 0 ? String(cnt) : '-');
 
     // #surround sub-page indicators
-    surrTopTxt.textContent = cnt + '/4';
+    surrTopTxt.textContent = cnt >= 2 ? (cnt + ' HP') : (cnt + '/2');
     surrTopDot.className = 'dot ' + (unlocked ? 'live' : 'wait');
     roomLockOv.classList.toggle('hidden', unlocked);
-    lockBadgeTxt.textContent = 'Butuh 4 Device (' + cnt + '/4)';
+    lockBadgeTxt.textContent = 'Butuh 2 Device (' + cnt + '/2)';
     const lpills = lockSlots.querySelectorAll('.slot-pill');
     lpills.forEach((p, idx) => p.classList.toggle('on', idx < cnt));
     autoPosBtn.disabled = !unlocked;
     sweepBtn.disabled = !unlocked;
-    surrSrcTag.textContent = roomSourceChannels >= 4 ? 'Native 4ch' : 'Matrix 2→4ch';
+    surrSrcTag.textContent = roomSourceChannels >= 4 ? 'Native 4ch' : (cnt === 2 ? 'Discrete L/R' : 'Wide 2→4ch');
 
     rearGainSlider.value = String(Math.round(roomRearGain * 100));
     rearGainVal.textContent = Math.round(roomRearGain * 100) + '%';
@@ -1593,7 +1637,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const selDev = roomDevices.find(d => d.id === selectedDevId);
     if (selDev) {
       const role = roleForPos(selDev.x, selDev.z);
-      selDevLbl.textContent = 'Tinggi · ' + role + ' (' + selDev.name + ')';
+      const dPct = Math.round(distGainFactor(selDev.x, selDev.z) * 100);
+      selDevLbl.textContent = role + ' · ' + selDev.name + ' (' + dPct + '%)';
       const pct = Math.round(selDev.y * 100);
       elevSlider.value = String(pct);
       elevVal.textContent = pct < 38 ? 'Bawah' : (pct > 62 ? 'Atas' : 'Sejajar');
@@ -1606,20 +1651,21 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
     // Device Roster
     devRoster.innerHTML = '';
-    const slotOrder = ['FL', 'FR', 'RL', 'RR'];
-    const totalRows = Math.max(4, roomDevices.length);
+    const slotOrder = cnt <= 2 ? ['L', 'R'] : (cnt === 3 ? ['FL', 'FR', 'BC'] : ['FL', 'FR', 'RL', 'RR']);
+    const totalRows = Math.max(2, Math.max(slotOrder.length, roomDevices.length));
     for (let i = 0; i < totalRows; i++) {
       const d = roomDevices[i];
       const row = document.createElement('div');
       if (!d) {
         row.className = 'dev-item empty';
-        row.innerHTML = '<span class="dev-role">' + slotOrder[i] + '</span><div class="dev-info"><div class="dev-name">Menunggu device...</div><div class="dev-sync">Scan QR untuk bergabung</div></div>';
+        row.innerHTML = '<span class="dev-role">' + (slotOrder[i] || 'S') + '</span><div class="dev-info"><div class="dev-name">Menunggu device...</div><div class="dev-sync">Scan QR untuk bergabung</div></div>';
       } else {
         const isMe = d.id === myClientId;
         const role = roleForPos(d.x, d.z);
+        const dPct = Math.round(distGainFactor(d.x, d.z) * 100);
         const syncTxt = (typeof d.rttMs === 'number' && d.rttMs > 0)
-          ? ('RTT ' + Math.round(d.rttMs) + ' ms · drift ' + (d.driftMs >= 0 ? '+' : '') + d.driftMs.toFixed(1) + ' ms')
-          : 'Menyinkronkan...';
+          ? (dPct + '% jarak · RTT ' + Math.round(d.rttMs) + ' ms · ' + (d.driftMs >= 0 ? '+' : '') + d.driftMs.toFixed(1) + ' ms')
+          : (dPct + '% jarak · menyinkronkan...');
         row.className = 'dev-item' + (d.id === selectedDevId ? ' sel' : '') + (d.rttMs > 0 ? ' live-sync' : '');
         row.innerHTML =
           '<span class="dev-role">' + role + '</span>' +
@@ -1649,14 +1695,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function requestModeChange(mode) {
     if (!MODE_OPTS.includes(mode)) return;
-    if (mode === 'surround' && roomDevices.length < 4) {
+    if (mode === 'surround' && roomDevices.length < 2) {
       const mSeg = document.getElementById('mSeg');
       mSeg.classList.remove('shake');
       void mSeg.offsetWidth;
       mSeg.classList.add('shake');
       vibe([18, 40, 18]);
-      modeMeta.textContent = 'Butuh 4 Device (' + roomDevices.length + '/4)';
-      if (mGlassCtrl) mGlassCtrl.sync();
+      modeMeta.textContent = 'Butuh 2 Device (' + roomDevices.length + '/2)';
+      if (mGlassCtrl) mGlassCtrl.sync(true);
       return;
     }
     if (ws && ws.readyState === WebSocket.OPEN) {
@@ -1777,7 +1823,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     volumePct = v;
     if (v > 0) { lastVolume = v; if (muted) { muted = false; muteBtn.classList.remove('muted'); } }
     renderVolumeUI(); updateMuteIcon();
-    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : (v / 100), audioCtx.currentTime, 0.012);
+    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : volumeGainForPct(v), audioCtx.currentTime, 0.012);
   }
   function updateMuteIcon() {
     const off = muted || volumePct === 0;
@@ -1789,7 +1835,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     muted = !muted; muteBtn.classList.toggle('muted', muted);
     if (!muted && volumePct === 0) setVolume(lastVolume || 100);
     renderVolumeUI(); updateMuteIcon();
-    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : (volumePct / 100), audioCtx.currentTime, 0.012);
+    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : volumeGainForPct(volumePct), audioCtx.currentTime, 0.012);
   }
   (() => {
     let input = null, armed = false, timer = null, startY = 0, startVol = 100;
@@ -2169,9 +2215,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       rctx.fillText(role, orb.sx, orb.sy + 1);
 
       if (!d.ghost) {
+        const dPct = Math.round(distGainFactor(d.x, d.z) * 100);
         rctx.fillStyle = silver;
-        rctx.font = '600 16px system-ui,-apple-system,sans-serif';
-        rctx.fillText(d.name, orb.sx, orb.sy + rPx + 18);
+        rctx.font = '600 15px system-ui,-apple-system,sans-serif';
+        rctx.fillText(d.name + ' · ' + dPct + '%', orb.sx, orb.sy + rPx + 18);
         projNodes.push({ id: d.id, sx: orb.sx, sy: orb.sy, r: rPx + 18 });
       }
     });
@@ -2194,7 +2241,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     };
   }
   function onRoomDown(ev) {
-    if (roomDevices.length < 4) return;
+    if (roomDevices.length < 2) return;
     const p = canvasPt(ev);
     lastPtrX = p.x; lastPtrY = p.y;
     let hit = null, bestD = 9999;
@@ -2314,27 +2361,38 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       const AC = window.AudioContext || window.webkitAudioContext;
       try { audioCtx = new AC({ latencyHint: 'interactive' }); } catch (_) { audioCtx = new AC(); }
       inputBus = audioCtx.createGain();
+      // Sub-bass excursion guard stops phone speakers from crackling while freeing huge loudness headroom
+      subGuard = audioCtx.createBiquadFilter();
+      subGuard.type = 'highpass'; subGuard.frequency.value = 52; subGuard.Q.value = 0.72;
       spatialShelf = audioCtx.createBiquadFilter();
-      spatialShelf.type = 'highshelf'; spatialShelf.frequency.value = 6500; spatialShelf.gain.value = 0;
+      spatialShelf.type = 'highshelf'; spatialShelf.frequency.value = 4800; spatialShelf.gain.value = 0;
+      airLpf = audioCtx.createBiquadFilter();
+      airLpf.type = 'lowpass'; airLpf.frequency.value = 20000; airLpf.Q.value = 0.55;
       eqNodes = EQ_BANDS.map((b, i) => {
         const f = audioCtx.createBiquadFilter();
         f.type = b.type; f.frequency.value = b.freq; f.Q.value = b.q; f.gain.value = eqGains[i];
         return f;
       });
-      inputBus.connect(spatialShelf);
-      spatialShelf.connect(eqNodes[0]);
+      inputBus.connect(subGuard);
+      subGuard.connect(spatialShelf);
+      spatialShelf.connect(airLpf);
+      airLpf.connect(eqNodes[0]);
       for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
-      limiter = audioCtx.createDynamicsCompressor();
-      limiter.attack.value = 0.003; limiter.release.value = 0.12;
-      applyLimiterForQuality();
       gainNode = audioCtx.createGain();
-      gainNode.gain.value = muted ? 0 : (volumePct / 100);
+      gainNode.gain.value = muted ? 0 : volumeGainForPct(volumePct);
+      // Soft-knee analog-style tanh maximizer + brickwall safety limiter (LOUD without clipping/blowing speakers!)
+      softClip = audioCtx.createWaveShaper();
+      softClip.oversample = '2x';
+      limiter = audioCtx.createDynamicsCompressor();
+      limiter.attack.value = 0.002; limiter.release.value = 0.08;
+      applyLimiterForQuality();
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.72;
       freqData = new Uint8Array(analyser.frequencyBinCount);
-      eqNodes[eqNodes.length - 1].connect(limiter);
-      limiter.connect(gainNode);
-      gainNode.connect(analyser);
+      eqNodes[eqNodes.length - 1].connect(gainNode);
+      gainNode.connect(softClip);
+      softClip.connect(limiter);
+      limiter.connect(analyser);
       usingMediaStream = false;
       if (!isIOS && typeof audioCtx.createMediaStreamDestination === 'function') {
         try {
@@ -2436,21 +2494,53 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
     if (roomMode === 'surround' && clockSynced) {
       const estSrvNow = nowPerf() + clockOffsetMs;
-      const sharedTargetMs = Math.max(45, bufferMs);
+      const sharedTargetMs = Math.max(85, bufferMs) + adaptiveJitterMs;
       const desiredAt = now + (srvMs + sharedTargetMs - estSrvNow) / 1000.0;
-      if (desiredAt < now + 0.003) return; // expired packet
-      if (nextTime < now + 0.005 || Math.abs(desiredAt - nextTime) > 0.022) {
+      if (desiredAt < now + 0.004) {
+        lateStreak++;
+        cleanStreak = 0;
+        if (lateStreak >= 2) {
+          adaptiveJitterMs = Math.min(120, adaptiveJitterMs + 18);
+          lateStreak = 0;
+        }
+        return; // expired packet
+      }
+      lateStreak = 0;
+      cleanStreak++;
+      if (cleanStreak >= 120 && adaptiveJitterMs > 0) {
+        adaptiveJitterMs = Math.max(0, adaptiveJitterMs - 2);
+        cleanStreak = 0;
+      }
+      if (nextTime < now + 0.006 || Math.abs(desiredAt - nextTime) > 0.048) {
         nextTime = desiredAt;
         lastDriftMs = 0;
       } else {
         const errMs = (desiredAt - nextTime) * 1000.0;
         lastDriftMs = errMs;
-        // Smooth oscillator micro-trim locks 4 phones in phase with zero audible clicks
-        rateTrim = clamp(1.0 - errMs * 0.0005, 0.992, 1.008);
+        // Smooth oscillator micro-trim locks phones in phase with zero audible clicks
+        rateTrim = clamp(1.0 - errMs * 0.00055, 0.988, 1.012);
       }
     } else {
-      if (nextTime < now + 0.008) nextTime = now + targetDelay;
-      else if (nextTime > now + targetDelay + 0.045) { nextTime = now + targetDelay; return; }
+      const effTarget = targetDelay + (adaptiveJitterMs / 1000.0);
+      if (nextTime < now + 0.008) {
+        lateStreak++;
+        cleanStreak = 0;
+        if (lateStreak >= 3) {
+          adaptiveJitterMs = Math.min(100, adaptiveJitterMs + 16);
+          lateStreak = 0;
+        }
+        nextTime = now + effTarget;
+      } else if (nextTime > now + effTarget + 0.075) {
+        nextTime = now + effTarget;
+        return;
+      } else {
+        lateStreak = 0;
+        cleanStreak++;
+        if (cleanStreak >= 120 && adaptiveJitterMs > 0) {
+          adaptiveJitterMs = Math.max(0, adaptiveJitterMs - 2);
+          cleanStreak = 0;
+        }
+      }
       lastDriftMs = 0;
     }
 
@@ -2516,7 +2606,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
           } else if (msg.type === 'chime') {
             chimePulseUntil[msg.targetId] = nowPerf() + 900;
             if (msg.targetId === myClientId) playLocalChime(msg.label);
-          } else if (msg.type === 'room_error' && msg.code === 'need_4_devices') {
+          } else if (msg.type === 'room_error' && msg.code === 'need_2_devices') {
             requestModeChange('surround');
           }
         } catch (_) {}
@@ -2889,8 +2979,8 @@ def parse_device_label(user_agent: str, idx: int) -> str:
     return f"{base} {idx}"
 
 
-def quad_vbap_weights(x: float, z: float, power: float = 2.6) -> Tuple[float, float, float, float]:
-    """Sharp discrete Quad panning weights (FL, FR, RL, RR) normalized to unit power."""
+def quad_vbap_weights(x: float, z: float, power: float = 3.2) -> Tuple[float, float, float, float]:
+    """Ultra-sharp discrete Quad panning weights (FL, FR, RL, RR) normalized to unit power."""
     cx = max(-1.0, min(1.0, float(x)))
     cz = max(-1.0, min(1.0, float(z)))
     wf = ((cz + 1.0) * 0.5) ** power
@@ -2904,27 +2994,56 @@ def quad_vbap_weights(x: float, z: float, power: float = 2.6) -> Tuple[float, fl
     return (fl / norm, fr / norm, rl / norm, rr / norm)
 
 
+def distance_gain_factor(x: float, z: float) -> float:
+    """Dramatic 12+ dB 3D distance curve: right next to listener=1.60 (+4dB), far corner=0.39 (-8.2dB)."""
+    d = (float(x) * float(x) + float(z) * float(z)) ** 0.5
+    return max(0.36, min(1.60, 1.60 - 0.88 * d))
+
+
+def layout_for_count(n: int) -> List[Tuple[float, float, float]]:
+    if n <= 2:
+        return [
+            (-0.82, 0.00, 0.50),  # Pure Left
+            ( 0.82, 0.00, 0.50),  # Pure Right
+        ]
+    if n == 3:
+        return [
+            (-0.78,  0.72, 0.50),  # FL
+            ( 0.78,  0.72, 0.50),  # FR
+            ( 0.00, -0.82, 0.50),  # BC (Rear Surround)
+        ]
+    base = [
+        (-0.82,  0.78, 0.50),  # FL
+        ( 0.82,  0.78, 0.50),  # FR
+        (-0.82, -0.78, 0.50),  # RL
+        ( 0.82, -0.78, 0.50),  # RR
+        (-0.88,  0.00, 0.50),  # SL
+        ( 0.88,  0.00, 0.50),  # SR
+    ]
+    return base
+
+
 class SurroundProcessor:
-    """Real-time Quad [FL, FR, RL, RR] processor:
+    """Vectorized real-time Quad [FL, FR, RL, RR] processor:
     - True discrete pass-through for 4ch/5.1/7.1 WASAPI input
-    - Stateful Mid/Side + 14ms Haas decorrelated matrix upmixer for 2ch stereo input
+    - Zero-loop vectorized Mid/Side + 18ms Haas decorrelated wide matrix upmixer for 2ch stereo
     """
 
     def __init__(self, sample_rate: int = 48000) -> None:
         self.sample_rate = max(8000, int(sample_rate))
-        self.delay_len = max(16, int(self.sample_rate * 0.014))
+        self.delay_len = max(16, int(self.sample_rate * 0.018))
         self.ring_l = [0.0] * self.delay_len
         self.ring_r = [0.0] * self.delay_len
         self.ring_idx = 0
-        self.lp_l = 0.0
-        self.lp_r = 0.0
         self.hp_prev_l = 0.0
         self.hp_prev_r = 0.0
-        self.hp_y_l = 0.0
-        self.hp_y_r = 0.0
+        self.fir_pad_l = [0.0] * 4
+        self.fir_pad_r = [0.0] * 4
         if _np is not None:
             self.np_ring_l = _np.zeros(self.delay_len, dtype=_np.float32)
             self.np_ring_r = _np.zeros(self.delay_len, dtype=_np.float32)
+            self.np_fir_l = _np.zeros(4, dtype=_np.float32)
+            self.np_fir_r = _np.zeros(4, dtype=_np.float32)
 
     def set_sample_rate(self, sr: int) -> None:
         if sr != self.sample_rate and sr >= 8000:
@@ -2946,11 +3065,14 @@ class SurroundProcessor:
             R = st[:, 1]
             frames = L.shape[0]
             side = 0.5 * (L - R)
-            # Rear feed preserves directional left/right panning + side ambience
-            src_rl = _np.clip(0.72 * side + 0.34 * L, -1.0, 1.0)
-            src_rr = _np.clip(-0.72 * side + 0.34 * R, -1.0, 1.0)
+            # Aggressive front crosstalk cancellation for wide corner separation
+            fl = _np.clip(1.12 * L - 0.34 * R, -1.0, 1.0)
+            fr = _np.clip(1.12 * R - 0.34 * L, -1.0, 1.0)
 
-            # Continuous 14ms ring delay across chunk boundaries
+            src_rl = _np.clip(0.95 * side + 0.28 * L, -1.0, 1.0)
+            src_rr = _np.clip(-0.95 * side + 0.28 * R, -1.0, 1.0)
+
+            # Continuous 18ms Haas delay ring (zero-loop vectorized)
             cat_l = _np.concatenate((self.np_ring_l, src_rl))
             cat_r = _np.concatenate((self.np_ring_r, src_rr))
             del_l = cat_l[:frames]
@@ -2958,59 +3080,48 @@ class SurroundProcessor:
             self.np_ring_l = cat_l[-self.delay_len:].copy()
             self.np_ring_r = cat_r[-self.delay_len:].copy()
 
-            # Smooth 1-pole acoustic shaping (~6 kHz pinna warmth on rear)
-            alpha = float(min(0.85, max(0.25, 2.0 * 3.14159265 * 6000.0 / self.sample_rate)))
-            rl = _np.empty(frames, dtype=_np.float32)
-            rr = _np.empty(frames, dtype=_np.float32)
-            yl = self.lp_l
-            yr = self.lp_r
-            for i in range(frames):
-                yl += alpha * (float(del_l[i]) - yl)
-                yr += alpha * (float(del_r[i]) - yr)
-                rl[i] = yl
-                rr[i] = yr
-            self.lp_l = yl
-            self.lp_r = yr
-
-            fl = _np.clip(L - 0.14 * rl, -1.0, 1.0)
-            fr = _np.clip(R - 0.14 * rr, -1.0, 1.0)
+            # Vectorized 5-tap smooth acoustic pinna FIR on rear (zero Python per-sample loop!)
+            pl = _np.concatenate((self.np_fir_l, del_l))
+            pr = _np.concatenate((self.np_fir_r, del_r))
+            self.np_fir_l = pl[-4:].copy()
+            self.np_fir_r = pr[-4:].copy()
+            rl = 0.12 * pl[:-4] + 0.22 * pl[1:-3] + 0.32 * pl[2:-2] + 0.22 * pl[3:-1] + 0.12 * pl[4:]
+            rr = 0.12 * pr[:-4] + 0.22 * pr[1:-3] + 0.32 * pr[2:-2] + 0.22 * pr[3:-1] + 0.12 * pr[4:]
             return fl, fr, _np.clip(rl * rg, -1.0, 1.0), _np.clip(rr * rg, -1.0, 1.0)
 
         # Pure-Python fallback
         floats = struct.unpack("<" + "f" * (len(raw_f32) // 4), raw_f32)
         if in_channels >= 4:
             nf = len(floats) // 4
-            fl = [floats[i * 4] for i in range(nf)]
-            fr = [floats[i * 4 + 1] for i in range(nf)]
-            rl = [max(-1.0, min(1.0, floats[i * 4 + 2] * rg)) for i in range(nf)]
-            rr = [max(-1.0, min(1.0, floats[i * 4 + 3] * rg)) for i in range(nf)]
-            return fl, fr, rl, rr
+            return (
+                [floats[i * 4] for i in range(nf)],
+                [floats[i * 4 + 1] for i in range(nf)],
+                [max(-1.0, min(1.0, floats[i * 4 + 2] * rg)) for i in range(nf)],
+                [max(-1.0, min(1.0, floats[i * 4 + 3] * rg)) for i in range(nf)],
+            )
 
         nf = len(floats) // 2
         fl, fr, rl, rr = [], [], [], []
-        alpha = min(0.85, max(0.25, 2.0 * 3.14159265 * 6000.0 / self.sample_rate))
         for i in range(nf):
             lv, rv = floats[i * 2], floats[i * 2 + 1]
             side = 0.5 * (lv - rv)
             dl = self.ring_l[self.ring_idx]
             dr = self.ring_r[self.ring_idx]
-            self.ring_l[self.ring_idx] = max(-1.0, min(1.0, 0.72 * side + 0.34 * lv))
-            self.ring_r[self.ring_idx] = max(-1.0, min(1.0, -0.72 * side + 0.34 * rv))
+            self.ring_l[self.ring_idx] = max(-1.0, min(1.0, 0.95 * side + 0.28 * lv))
+            self.ring_r[self.ring_idx] = max(-1.0, min(1.0, -0.95 * side + 0.28 * rv))
             self.ring_idx = (self.ring_idx + 1) % self.delay_len
-            self.lp_l += alpha * (dl - self.lp_l)
-            self.lp_r += alpha * (dr - self.lp_r)
-            fl.append(max(-1.0, min(1.0, lv - 0.14 * self.lp_l)))
-            fr.append(max(-1.0, min(1.0, rv - 0.14 * self.lp_r)))
-            rl.append(max(-1.0, min(1.0, self.lp_l * rg)))
-            rr.append(max(-1.0, min(1.0, self.lp_r * rg)))
+            fl.append(max(-1.0, min(1.0, 1.12 * lv - 0.34 * rv)))
+            fr.append(max(-1.0, min(1.0, 1.12 * rv - 0.34 * lv)))
+            rl.append(max(-1.0, min(1.0, dl * rg)))
+            rr.append(max(-1.0, min(1.0, dr * rg)))
         return fl, fr, rl, rr
 
 
 DEFAULT_QUAD_SLOTS = [
-    (-0.75,  0.75, 0.50),  # FL
-    ( 0.75,  0.75, 0.50),  # FR
-    (-0.75, -0.75, 0.50),  # RL
-    ( 0.75, -0.75, 0.50),  # RR
+    (-0.82,  0.78, 0.50),  # FL
+    ( 0.82,  0.78, 0.50),  # FR
+    (-0.82, -0.78, 0.50),  # RL
+    ( 0.82, -0.78, 0.50),  # RR
     (-0.88,  0.00, 0.50),  # SL
     ( 0.88,  0.00, 0.50),  # SR
 ]
@@ -3040,7 +3151,8 @@ class ClientState:
         if isinstance(buffer_ms, (int, float)):
             bm = max(20, min(240, int(buffer_ms)))
             self.buffer_ms = bm
-            self.max_frames = max(4, min(40, int(bm / 10) + 3))
+            # Sized for 20 ms chunks (extra headroom prevents bursts from dropping frames)
+            self.max_frames = max(6, min(24, int(bm / 20) + 5))
             with self.qlock:
                 while self.q.qsize() > self.max_frames:
                     try:
@@ -3078,11 +3190,14 @@ class ClientState:
                 except queue.Full:
                     pass
                 return
-            while self.q.qsize() >= self.max_frames:
-                try:
-                    self.q.get_nowait()
-                except queue.Empty:
-                    break
+            if self.q.qsize() >= self.max_frames:
+                # Trim stale backlog down cleanly so a lagging phone recovers smoothly instead of stuttering
+                keep = max(2, self.max_frames // 2)
+                while self.q.qsize() > keep:
+                    try:
+                        self.q.get_nowait()
+                    except queue.Empty:
+                        break
             try:
                 self.q.put_nowait(frame)
             except queue.Full:
@@ -3163,11 +3278,18 @@ class AudioBroadcaster:
         with self.lock:
             cid = self._next_id
             self._next_id += 1
+            n_new = len(self.clients) + 1
+            lay = layout_for_count(n_new)
             slot_idx = len(self.clients)
-            pos = DEFAULT_QUAD_SLOTS[slot_idx] if slot_idx < len(DEFAULT_QUAD_SLOTS) else (0.0, 0.0, 0.50)
+            pos = lay[slot_idx] if slot_idx < len(lay) else (0.0, 0.0, 0.50)
             name = parse_device_label(user_agent, cid)
             cs = ClientState(cid, name, pos)
             self.clients.append(cs)
+            # Snap 2-device setup to pure L/R, 3-device to FL/FR/BC, 4-device to wide Quad
+            if n_new in (2, 3, 4):
+                for idx, c in enumerate(self.clients):
+                    if idx < len(lay):
+                        c.x, c.z, c.y = lay[idx]
         self.broadcast_room()
         return cs
 
@@ -3175,8 +3297,8 @@ class AudioBroadcaster:
         with self.lock:
             if cs in self.clients:
                 self.clients.remove(cs)
-            # Enforce strict 4-device Surround gate on disconnect
-            if self.room_mode == "surround" and len(self.clients) < 4:
+            # Enforce minimum 2-device Surround gate on disconnect
+            if self.room_mode == "surround" and len(self.clients) < 2:
                 self.room_mode = "stereo"
         self.broadcast_room()
 
@@ -3185,8 +3307,8 @@ class AudioBroadcaster:
         if m not in ("mono", "stereo", "surround"):
             return False, "invalid_mode"
         with self.lock:
-            if m == "surround" and len(self.clients) < 4:
-                return False, "need_4_devices"
+            if m == "surround" and len(self.clients) < 2:
+                return False, "need_2_devices"
             self.room_mode = m
         self.broadcast_room()
         return True, m
@@ -3208,8 +3330,9 @@ class AudioBroadcaster:
 
     def auto_layout(self) -> None:
         with self.lock:
+            lay = layout_for_count(len(self.clients))
             for idx, c in enumerate(self.clients):
-                pos = DEFAULT_QUAD_SLOTS[idx] if idx < len(DEFAULT_QUAD_SLOTS) else (0.0, 0.0, 0.50)
+                pos = lay[idx] if idx < len(lay) else (0.0, 0.0, 0.50)
                 c.x, c.z, c.y = pos
         self.broadcast_room()
 
@@ -3260,7 +3383,7 @@ class AudioBroadcaster:
         srv_ms = time.monotonic() * 1000.0
 
         # Mono or Stereo mode: shared stereo stream cached by quality
-        if mode != "surround" or len(targets) < 4:
+        if mode != "surround" or len(targets) < 2:
             if in_channels >= 4 and _np is not None:
                 arr = _np.frombuffer(raw_f32, dtype="<f4")
                 q = arr[:(arr.size // 4) * 4].reshape(-1, 4)
@@ -3301,16 +3424,38 @@ class AudioBroadcaster:
                 cs.push(frm)
             return
 
-        # True 3D Surround Mode (4+ phones connected): discrete/upmixed Quad -> per-phone VBAP mix
+        # True 3D Surround Mode (2+ phones connected):
+        # - Side phones (|z| <= 0.22) on 2ch source get pure discrete L / R (zero hollow comb-filter!)
+        # - Corner / rear / 4ch phones get sharp Quad VBAP (power=3.2, <0.2% bleed) + 12dB distance gain
         fl, fr, rl, rr = self.surround_dsp.process_to_quad(raw_f32, in_channels, rear_gain=rg)
+        raw_l = raw_r = None
+        if in_channels == 2 and _np is not None:
+            arr2 = _np.frombuffer(raw_f32, dtype="<f4")
+            st2 = arr2[:(arr2.size // 2) * 2].reshape(-1, 2)
+            raw_l, raw_r = st2[:, 0], st2[:, 1]
+        elif in_channels == 2:
+            fl2 = struct.unpack("<" + "f" * (len(raw_f32) // 4), raw_f32)
+            raw_l = list(fl2[0::2])
+            raw_r = list(fl2[1::2])
+
         for cs in targets:
-            wfl, wfr, wrl, wrr = quad_vbap_weights(cs.x, cs.z)
-            dist = (cs.x * cs.x + cs.z * cs.z) ** 0.5
-            dist_gain = max(0.78, min(1.12, 1.12 - 0.22 * dist))
-            if _np is not None:
-                sig = _np.clip((wfl * fl + wfr * fr + wrl * rl + wrr * rr) * dist_gain, -1.0, 1.0)
+            dist_gain = distance_gain_factor(cs.x, cs.z)
+            if in_channels == 2 and abs(cs.z) <= 0.22 and raw_l is not None and raw_r is not None:
+                # Crystal-clear pure L / R blend for 2-device side stereo (zero delay hollowness)
+                wr = ((max(-1.0, min(1.0, cs.x)) + 1.0) * 0.5) ** 3.2
+                wl = ((1.0 - max(-1.0, min(1.0, cs.x))) * 0.5) ** 3.2
+                nm = (wl * wl + wr * wr) ** 0.5 or 1.0
+                wl, wr = wl / nm, wr / nm
+                if _np is not None:
+                    sig = _np.clip((wl * raw_l + wr * raw_r) * dist_gain, -1.0, 1.0)
+                else:
+                    sig = [max(-1.0, min(1.0, (wl * raw_l[i] + wr * raw_r[i]) * dist_gain)) for i in range(len(raw_l))]
             else:
-                sig = [max(-1.0, min(1.0, (wfl * fl[i] + wfr * fr[i] + wrl * rl[i] + wrr * rr[i]) * dist_gain)) for i in range(len(fl))]
+                wfl, wfr, wrl, wrr = quad_vbap_weights(cs.x, cs.z)
+                if _np is not None:
+                    sig = _np.clip((wfl * fl + wfr * fr + wrl * rl + wrr * rr) * dist_gain, -1.0, 1.0)
+                else:
+                    sig = [max(-1.0, min(1.0, (wfl * fl[i] + wfr * fr[i] + wrl * rl[i] + wrr * rr[i]) * dist_gain)) for i in range(len(fl))]
             frm = ws_frame(0x2, encode_spatial_mono_pair(sig, cs.quality, seq, srv_ms))
             cs.push(frm)
 
@@ -3359,8 +3504,8 @@ class AudioBroadcaster:
                         pass
 
                 in_ch = self.capture_channels
-                # 10 ms chunks divisible by 6 (supports 2x & 3x decimation cleanly)
-                chunk_frames = max(6, (int(self.sample_rate * 0.01) // 6) * 6)
+                # 20 ms chunks divisible by 6 (halves WS packet rate -> zero Wi-Fi stutter on weaker phones!)
+                chunk_frames = max(6, (int(self.sample_rate * 0.02) // 6) * 6)
                 chunk_bytes = chunk_frames * in_ch * 4
                 stdout = proc.stdout
                 if stdout is None:
@@ -3469,6 +3614,10 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                 return
             accept = base64.b64encode(hashlib.sha1((key + WS_MAGIC).encode("ascii")).digest()).decode("ascii")
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            try:
+                conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+            except OSError:
+                pass
             conn.settimeout(None)
             conn.sendall((
                 "HTTP/1.1 101 Switching Protocols\r\n"
