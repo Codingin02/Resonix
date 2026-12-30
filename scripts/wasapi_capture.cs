@@ -373,7 +373,7 @@ namespace ResonixCapture
                             }
                             catch { }
                         }
-                        Thread.Sleep(5);
+                        Thread.Sleep(2);
                         continue;
                     }
 
@@ -451,6 +451,7 @@ namespace ResonixCapture
                             try
                             {
                                 stdout.Write(outBuf, 0, outBytes);
+                                stdout.Flush();
                             }
                             catch (IOException)
                             {

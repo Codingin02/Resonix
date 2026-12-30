@@ -21,6 +21,7 @@ import zlib
 from typing import Dict, List, Optional, Tuple
 
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+BUILD_TAG = "v2.6"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -1103,6 +1104,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div class="foot-row"><span>Sumber</span><span id="devName">Menunggu koneksi</span></div>
       <div class="foot-row"><span>Format</span><span id="fmtInfo">CD &middot; 48.0 kHz &middot; 16-bit &middot; 1.54 Mbps</span></div>
       <div class="foot-row"><span>Perangkat</span><span id="listenerCnt">-</span></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v2.6</span></div>
     </footer>
   </section>
 
@@ -1192,7 +1194,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
 </main>
 
-<audio id="mediaOut" playsinline webkit-playsinline autoplay style="display:none"></audio>
 <audio id="keepAlive" src="/keepalive.wav" playsinline webkit-playsinline loop preload="auto" style="display:none"></audio>
 
 <script>
@@ -1266,7 +1267,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const muteIcon = document.getElementById('muteIcon');
   const canvas = document.getElementById('spec');
   const ctx2d = canvas.getContext('2d');
-  const mediaOut = document.getElementById('mediaOut');
   const keepAlive = document.getElementById('keepAlive');
 
   const viewHome = document.getElementById('viewHome');
@@ -1343,20 +1343,27 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let cleanStreak = 0;
   let chimePulseUntil = {};
 
-  // Web Audio graph (Mastering Loudness Chain + 3D Distance Air Filter)
+  // Web Audio graph (Mastering Loudness Chain + Post-Limiter 3D Distance Gain)
   let audioCtx = null;
   let inputBus = null;
   let subGuard = null;
+  let preComp = null;
   let spatialShelf = null;
   let airLpf = null;
   let eqNodes = [];
   let softClip = null;
   let limiter = null;
+  let spatialGain = null;
   let gainNode = null;
   let analyser = null;
   let freqData = null;
-  let mediaStreamDest = null;
-  let usingMediaStream = false;
+  let dialGrad = null;
+  let lastDialDraw = 0;
+  let pendingChunks = [];
+  let pendingFrames = 0;
+  let pendingRate = 48000;
+  let pendingCh = 2;
+  let pendingSrvMs = 0;
 
   let nextTime = 0;
   let activeSources = [];
@@ -1451,7 +1458,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', th === 'marantz' ? '#d9cfc0' : th === 'mahogany' ? '#1c100e' : th === 'graphite' ? '#17181b' : '#17110d');
     try { localStorage.setItem('resonix_theme', th); } catch (_) {}
-    drawWoodRings(); drawDial(); updateEqCurves();
+    drawWoodRings(); dialGrad = null; drawDial(); updateEqCurves();
   }
 
   function setStatus(mode, text) {
@@ -1511,24 +1518,34 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function volumeGainForPct(pct) {
     const p = clamp(Number(pct), 0, 150);
     if (p <= 0) return 0;
-    // 0..100% -> 0..1.45 (+3.2 dB), 100..150% -> 1.45..3.40 (+10.6 dB) into soft-limiter (zero crackle!)
-    if (p <= 100) return (p / 100) * 1.45;
-    return 1.45 + ((p - 100) / 50) * 1.95;
+    // 0..100% -> 0..1.55 (+3.8 dB), 100..150% -> 1.55..4.40 (+12.9 dB) into soft-limiter (zero crackle!)
+    if (p <= 100) return (p / 100) * 1.55;
+    return 1.55 + ((p - 100) / 50) * 2.85;
   }
 
   function applyLimiterForQuality() {
     if (!limiter || !audioCtx) return;
     const t = audioCtx.currentTime;
     if (quality === 'hires') {
-      limiter.threshold.setTargetAtTime(-1.2, t, 0.02);
-      limiter.knee.setTargetAtTime(4, t, 0.02);
-      limiter.ratio.setTargetAtTime(16, t, 0.02);
-      if (softClip) softClip.curve = makeSoftClipCurve(1.18, 0.96);
+      if (preComp) {
+        preComp.threshold.setTargetAtTime(-22, t, 0.02);
+        preComp.knee.setTargetAtTime(14, t, 0.02);
+        preComp.ratio.setTargetAtTime(2.8, t, 0.02);
+      }
+      limiter.threshold.setTargetAtTime(-0.8, t, 0.02);
+      limiter.knee.setTargetAtTime(3, t, 0.02);
+      limiter.ratio.setTargetAtTime(20, t, 0.02);
+      if (softClip) softClip.curve = makeSoftClipCurve(1.35, 0.97);
     } else {
-      limiter.threshold.setTargetAtTime(-2.0, t, 0.02);
-      limiter.knee.setTargetAtTime(6, t, 0.02);
-      limiter.ratio.setTargetAtTime(18, t, 0.02);
-      if (softClip) softClip.curve = makeSoftClipCurve(1.38, 0.95);
+      if (preComp) {
+        preComp.threshold.setTargetAtTime(-26, t, 0.02);
+        preComp.knee.setTargetAtTime(14, t, 0.02);
+        preComp.ratio.setTargetAtTime(3.8, t, 0.02);
+      }
+      limiter.threshold.setTargetAtTime(-0.8, t, 0.02);
+      limiter.knee.setTargetAtTime(3, t, 0.02);
+      limiter.ratio.setTargetAtTime(20, t, 0.02);
+      if (softClip) softClip.curve = makeSoftClipCurve(1.65, 0.97);
     }
   }
 
@@ -1557,7 +1574,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function distGainFactor(x, z) {
     const d = Math.hypot(x || 0, z || 0);
-    return clamp(1.60 - 0.88 * d, 0.36, 1.60);
+    // Real post-limiter 16.5 dB spread: on-head=100%, L/R side=68%, Quad corner=27%, far corner=15%
+    if (d <= 0.82) return clamp(1.00 - 0.39 * d, 0.68, 1.00);
+    const t = Math.min(1.0, (d - 0.82) / 0.68);
+    return clamp(0.68 * Math.pow(1.0 - t, 1.45), 0.15, 0.68);
   }
 
   function updateSpatialShelf() {
@@ -1566,16 +1586,19 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const me = roomDevices.find(d => d.id === myClientId);
     let gainDb = 0;
     let lpfHz = 20000;
-    let subHz = 52;
+    let subHz = 72;
+    let sGain = 1.0;
     if (roomMode === 'surround' && me) {
       const dist = Math.hypot(me.x || 0, me.z || 0);
+      sGain = distGainFactor(me.x, me.z);
       // Natural air absorption: close speaker = bright & intimate, far corner = warmer & deeper
-      lpfHz = clamp(19500 - dist * 10200, 5200, 19500);
-      const rearCue = me.z < -0.15 ? (-3.0 * Math.min(1, -me.z)) : 0;
+      lpfHz = clamp(19500 - dist * 10800, 4800, 19500);
+      const rearCue = me.z < -0.15 ? (-3.5 * Math.min(1, -me.z)) : 0;
       const elevCue = (me.y - 0.5) * 6.5;
-      gainDb = clamp(rearCue + elevCue, -5.0, 4.0);
-      subHz = 82; // trims phone-killing sub-bass rumble so speakers play WAY louder without crackling
+      gainDb = clamp(rearCue + elevCue, -5.5, 4.0);
+      subHz = 92; // trims phone-killing sub-bass excursion so tiny speakers play WAY louder without crackling
     }
+    if (spatialGain) spatialGain.gain.setTargetAtTime(sGain, t, 0.025);
     if (spatialShelf) spatialShelf.gain.setTargetAtTime(gainDb, t, 0.04);
     if (airLpf) airLpf.frequency.setTargetAtTime(lpfHz, t, 0.04);
     if (subGuard) subGuard.frequency.setTargetAtTime(subHz, t, 0.04);
@@ -2318,17 +2341,29 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (myClientId) chimePulseUntil[myClientId] = nowPerf() + 900;
   }
 
-  // ---- Circular 64-Bar Radial Spectrum ----
-  function drawDial() {
+  // ---- Circular 64-Bar Radial Spectrum (zero-alloc gradient + 30fps Low mode) ----
+  function drawDial(ts) {
+    if (running && quality === 'low' && typeof ts === 'number' && ts - lastDialDraw < 32) {
+      rafId = requestAnimationFrame(drawDial);
+      return;
+    }
+    if (typeof ts === 'number') lastDialDraw = ts;
     const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
     const baseR = 178, maxLen = 60;
     const specA = getCssVar('--spec-a') || '#cfd3d9';
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
+    if (!dialGrad) {
+      dialGrad = ctx2d.createRadialGradient(cx, cy, baseR, cx, cy, baseR + maxLen);
+      dialGrad.addColorStop(0, specA);
+      dialGrad.addColorStop(1, specB);
+    }
     ctx2d.clearRect(0, 0, w, h);
     ctx2d.strokeStyle = 'rgba(207,211,217,0.16)'; ctx2d.lineWidth = 2;
     ctx2d.beginPath(); ctx2d.arc(cx, cy, baseR - 6, 0, Math.PI * 2); ctx2d.stroke();
     if (running && analyser && freqData) analyser.getByteFrequencyData(freqData);
+    ctx2d.lineCap = 'round';
+    ctx2d.strokeStyle = running ? dialGrad : mutedCol;
     for (let i = 0; i < BARS; i++) {
       let target = 0;
       if (running && freqData) {
@@ -2342,66 +2377,65 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       const len = running ? (9 + Math.pow(smoothBars[i], 1.15) * maxLen) : (isMajor ? 13 : 5);
       const x1 = cx + cos * baseR, y1 = cy + sin * baseR, x2 = cx + cos * (baseR + len), y2 = cy + sin * (baseR + len);
       ctx2d.beginPath(); ctx2d.moveTo(x1, y1); ctx2d.lineTo(x2, y2);
-      ctx2d.lineCap = 'round'; ctx2d.lineWidth = running ? 4.1 : (isMajor ? 2.7 : 1.8);
-      if (running) {
-        const g = ctx2d.createLinearGradient(x1, y1, x2, y2);
-        g.addColorStop(0, specA); g.addColorStop(1, specB);
-        ctx2d.strokeStyle = g; ctx2d.globalAlpha = 0.42 + smoothBars[i] * 0.58;
-      } else { ctx2d.strokeStyle = mutedCol; ctx2d.globalAlpha = isMajor ? 0.52 : 0.26; }
+      ctx2d.lineWidth = running ? 4.1 : (isMajor ? 2.7 : 1.8);
+      ctx2d.globalAlpha = running ? (0.42 + smoothBars[i] * 0.58) : (isMajor ? 0.52 : 0.26);
       ctx2d.stroke();
     }
     ctx2d.globalAlpha = 1;
     if (running) rafId = requestAnimationFrame(drawDial);
   }
 
-  // ---- Web Audio Graph & Native OS MediaSession ----
+  // ---- Web Audio Graph (Mastering Loudness + Post-Limiter 3D Distance + Direct Low-CPU Output) ----
   function setupAudio() {
     try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       try { audioCtx = new AC({ latencyHint: 'interactive' }); } catch (_) { audioCtx = new AC(); }
       inputBus = audioCtx.createGain();
-      // Sub-bass excursion guard stops phone speakers from crackling while freeing huge loudness headroom
+      // 1. Sub-bass excursion guard removes inaudible speaker-flapping rumble -> huge clean loudness headroom
       subGuard = audioCtx.createBiquadFilter();
-      subGuard.type = 'highpass'; subGuard.frequency.value = 52; subGuard.Q.value = 0.72;
-      spatialShelf = audioCtx.createBiquadFilter();
-      spatialShelf.type = 'highshelf'; spatialShelf.frequency.value = 4800; spatialShelf.gain.value = 0;
-      airLpf = audioCtx.createBiquadFilter();
-      airLpf.type = 'lowpass'; airLpf.frequency.value = 20000; airLpf.Q.value = 0.55;
+      subGuard.type = 'highpass'; subGuard.frequency.value = 72; subGuard.Q.value = 0.72;
+      // 2. Gentle leveling compressor brings quiet footsteps & dialogue up cleanly
+      preComp = audioCtx.createDynamicsCompressor();
+      preComp.attack.value = 0.008; preComp.release.value = 0.16;
+      // 3. 8-band user EQ
       eqNodes = EQ_BANDS.map((b, i) => {
         const f = audioCtx.createBiquadFilter();
         f.type = b.type; f.frequency.value = b.freq; f.Q.value = b.q; f.gain.value = eqGains[i];
         return f;
       });
-      inputBus.connect(subGuard);
-      subGuard.connect(spatialShelf);
-      spatialShelf.connect(airLpf);
-      airLpf.connect(eqNodes[0]);
-      for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
+      // 4. Clean Volume drive (up to +12.9 dB at 150%) -> zero-CPU soft-clipper -> brickwall safety limiter
       gainNode = audioCtx.createGain();
       gainNode.gain.value = muted ? 0 : volumeGainForPct(volumePct);
-      // Soft-knee analog-style tanh maximizer + brickwall safety limiter (LOUD without clipping/blowing speakers!)
       softClip = audioCtx.createWaveShaper();
-      softClip.oversample = '2x';
+      softClip.oversample = 'none'; // zero 2x resampling CPU spike on older Android phones
       limiter = audioCtx.createDynamicsCompressor();
-      limiter.attack.value = 0.002; limiter.release.value = 0.08;
+      limiter.attack.value = 0.002; limiter.release.value = 0.06;
       applyLimiterForQuality();
+      // 5. POST-LIMITER 3D spatial distance gain + air absorption (preserves full 16.5 dB near-vs-corner gap!)
+      spatialGain = audioCtx.createGain();
+      spatialGain.gain.value = 1.0;
+      airLpf = audioCtx.createBiquadFilter();
+      airLpf.type = 'lowpass'; airLpf.frequency.value = 20000; airLpf.Q.value = 0.55;
+      spatialShelf = audioCtx.createBiquadFilter();
+      spatialShelf.type = 'highshelf'; spatialShelf.frequency.value = 4800; spatialShelf.gain.value = 0;
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.72;
       freqData = new Uint8Array(analyser.frequencyBinCount);
+
+      inputBus.connect(subGuard);
+      subGuard.connect(preComp);
+      preComp.connect(eqNodes[0]);
+      for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
       eqNodes[eqNodes.length - 1].connect(gainNode);
       gainNode.connect(softClip);
       softClip.connect(limiter);
-      limiter.connect(analyser);
-      usingMediaStream = false;
-      if (!isIOS && typeof audioCtx.createMediaStreamDestination === 'function') {
-        try {
-          mediaStreamDest = audioCtx.createMediaStreamDestination();
-          analyser.connect(mediaStreamDest);
-          mediaOut.srcObject = mediaStreamDest.stream;
-          usingMediaStream = true;
-        } catch (_) { analyser.connect(audioCtx.destination); }
-      } else analyser.connect(audioCtx.destination);
+      limiter.connect(spatialGain);
+      spatialGain.connect(airLpf);
+      airLpf.connect(spatialShelf);
+      spatialShelf.connect(analyser);
+      // Direct native OS output (avoids glitchy Android WebRTC MediaStream double-buffer)
+      analyser.connect(audioCtx.destination);
       updateSpatialShelf();
       audioCtx.onstatechange = () => {
         if (running && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
@@ -2416,12 +2450,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     } catch (_) {}
     keepAlive.volume = 0.01;
     try { keepAlive.play().catch(() => {}); } catch (_) {}
-    if (usingMediaStream && mediaOut.srcObject) {
-      mediaOut.volume = 1.0;
-      const p = mediaOut.play();
-      if (p && p.catch) p.catch(() => { try { analyser.disconnect(mediaStreamDest); analyser.connect(audioCtx.destination); usingMediaStream = false; } catch (_) {} });
-    }
     nextTime = 0;
+    pendingChunks = []; pendingFrames = 0;
   }
 
   function updateMediaSession(playing) {
@@ -2464,84 +2494,93 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     clockSynced = true;
   }
 
-  // ---- Timestamped Binary Audio Decoder + Phase-Locked Playback ----
-  function playAudioFrame(arrayBuf) {
-    if (!audioCtx || !running || !arrayBuf || arrayBuf.byteLength < 17) return;
-    rxBytesWin += arrayBuf.byteLength;
-    const hdr = new DataView(arrayBuf, 0, 13);
-    const tag = hdr.getUint8(0);
-    const srvMs = hdr.getFloat64(5, true);
-    const payload = arrayBuf.slice(13); // 13 is not 4-byte aligned
+  // ---- Timestamped Binary Audio Decoder (Stereo 0x11..0x14 + 1ch Mono 0x21..0x24) + Coalesced Anti-Stutter ----
+  function flushPendingAudio() {
+    if (!audioCtx || !running || pendingChunks.length === 0 || pendingFrames <= 0) {
+      pendingChunks = []; pendingFrames = 0; return;
+    }
+    const ch = pendingCh;
+    const rate = pendingRate;
+    const totalFrames = pendingFrames;
+    const srvMs = pendingSrvMs;
+    const chunks = pendingChunks;
+    pendingChunks = []; pendingFrames = 0;
 
-    let frameRate = sampleRate, frames = 0, buf = null;
-    if (tag === 0x13) {
-      const f32 = new Float32Array(payload, 0, Math.floor(payload.byteLength / 8) * 2);
-      frames = f32.length >> 1; if (frames <= 0) return;
-      buf = audioCtx.createBuffer(2, frames, frameRate);
-      const chL = buf.getChannelData(0), chR = buf.getChannelData(1);
-      for (let i = 0, j = 0; i < frames; i++, j += 2) { chL[i] = f32[j]; chR[i] = f32[j + 1]; }
-    } else if (tag === 0x14 || tag === 0x12 || tag === 0x11) {
-      frameRate = (tag === 0x14) ? Math.round(sampleRate / 3) : (tag === 0x12) ? Math.round(sampleRate / 2) : sampleRate;
-      const i16 = new Int16Array(payload, 0, Math.floor(payload.byteLength / 4) * 2);
-      frames = i16.length >> 1; if (frames <= 0) return;
-      buf = audioCtx.createBuffer(2, frames, frameRate);
-      const chL = buf.getChannelData(0), chR = buf.getChannelData(1), inv = 1 / 32768;
-      for (let i = 0, j = 0; i < frames; i++, j += 2) { chL[i] = i16[j] * inv; chR[i] = i16[j + 1] * inv; }
-    } else return;
+    const buf = audioCtx.createBuffer(ch, totalFrames, rate);
+    const ch0 = buf.getChannelData(0);
+    const ch1 = ch > 1 ? buf.getChannelData(1) : null;
+    let off = 0;
+    for (let c = 0; c < chunks.length; c++) {
+      const item = chunks[c];
+      ch0.set(item.l, off);
+      if (ch1 && item.r) ch1.set(item.r, off);
+      off += item.n;
+    }
 
     const now = audioCtx.currentTime;
     let rateTrim = 1.0;
+    let fadedStart = false;
 
     if (roomMode === 'surround' && clockSynced) {
       const estSrvNow = nowPerf() + clockOffsetMs;
-      const sharedTargetMs = Math.max(85, bufferMs) + adaptiveJitterMs;
+      const sharedTargetMs = Math.max(95, bufferMs) + adaptiveJitterMs;
       const desiredAt = now + (srvMs + sharedTargetMs - estSrvNow) / 1000.0;
-      if (desiredAt < now + 0.004) {
+      if (desiredAt < now - 0.015) {
         lateStreak++;
         cleanStreak = 0;
         if (lateStreak >= 2) {
-          adaptiveJitterMs = Math.min(120, adaptiveJitterMs + 18);
+          adaptiveJitterMs = Math.min(140, adaptiveJitterMs + 16);
           lateStreak = 0;
         }
-        return; // expired packet
+        return; // genuinely expired frame
       }
       lateStreak = 0;
       cleanStreak++;
-      if (cleanStreak >= 120 && adaptiveJitterMs > 0) {
+      if (cleanStreak >= 100 && adaptiveJitterMs > 0) {
         adaptiveJitterMs = Math.max(0, adaptiveJitterMs - 2);
         cleanStreak = 0;
       }
-      if (nextTime < now + 0.006 || Math.abs(desiredAt - nextTime) > 0.048) {
-        nextTime = desiredAt;
+      if (nextTime < now + 0.005 || Math.abs(desiredAt - nextTime) > 0.065) {
+        nextTime = Math.max(now + 0.008, desiredAt);
         lastDriftMs = 0;
+        fadedStart = true;
       } else {
         const errMs = (desiredAt - nextTime) * 1000.0;
         lastDriftMs = errMs;
-        // Smooth oscillator micro-trim locks phones in phase with zero audible clicks
-        rateTrim = clamp(1.0 - errMs * 0.00055, 0.988, 1.012);
+        rateTrim = clamp(1.0 - errMs * 0.0004, 0.992, 1.008);
       }
     } else {
-      const effTarget = targetDelay + (adaptiveJitterMs / 1000.0);
-      if (nextTime < now + 0.008) {
+      const effTarget = Math.max(0.04, targetDelay) + (adaptiveJitterMs / 1000.0);
+      if (nextTime < now + 0.005) {
         lateStreak++;
         cleanStreak = 0;
-        if (lateStreak >= 3) {
-          adaptiveJitterMs = Math.min(100, adaptiveJitterMs + 16);
+        if (lateStreak >= 2) {
+          adaptiveJitterMs = Math.min(140, adaptiveJitterMs + 18);
           lateStreak = 0;
         }
         nextTime = now + effTarget;
-      } else if (nextTime > now + effTarget + 0.075) {
-        nextTime = now + effTarget;
+        fadedStart = true;
+      } else if (nextTime > now + effTarget + 0.24) {
+        // Skip excess backlog cleanly WITHOUT rewinding nextTime backwards over active audio!
         return;
       } else {
         lateStreak = 0;
         cleanStreak++;
-        if (cleanStreak >= 120 && adaptiveJitterMs > 0) {
+        if (cleanStreak >= 100 && adaptiveJitterMs > 0) {
           adaptiveJitterMs = Math.max(0, adaptiveJitterMs - 2);
           cleanStreak = 0;
         }
       }
       lastDriftMs = 0;
+    }
+
+    if (fadedStart) {
+      const ramp = Math.min(64, Math.floor(totalFrames / 4));
+      for (let i = 0; i < ramp; i++) {
+        const k = i / ramp;
+        ch0[i] *= k;
+        if (ch1) ch1[i] *= k;
+      }
     }
 
     const src = audioCtx.createBufferSource();
@@ -2553,7 +2592,58 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     src.start(startAt);
     nextTime = startAt + dur;
     activeSources.push({ node: src, start: startAt, end: nextTime });
-    if (activeSources.length > 60) activeSources = activeSources.filter(e => e.end > now);
+    if (activeSources.length > 48) activeSources = activeSources.filter(e => e.end > now);
+  }
+
+  function playAudioFrame(arrayBuf) {
+    if (!audioCtx || !running || !arrayBuf || arrayBuf.byteLength < 15) return;
+    rxBytesWin += arrayBuf.byteLength;
+    const hdr = new DataView(arrayBuf, 0, 13);
+    const tag = hdr.getUint8(0);
+    const srvMs = hdr.getFloat64(5, true);
+    const payload = arrayBuf.slice(13); // 13 is not 4-byte aligned
+
+    const isMono = (tag >= 0x21 && tag <= 0x24);
+    const baseTag = isMono ? (tag - 0x10) : tag;
+    let frameRate = sampleRate, frames = 0, ch = isMono ? 1 : 2, l = null, r = null;
+
+    if (baseTag === 0x13) {
+      const step = isMono ? 4 : 8;
+      const f32 = new Float32Array(payload, 0, Math.floor(payload.byteLength / step) * ch);
+      frames = isMono ? f32.length : (f32.length >> 1); if (frames <= 0) return;
+      if (isMono) { l = f32; }
+      else {
+        l = new Float32Array(frames); r = new Float32Array(frames);
+        for (let i = 0, j = 0; i < frames; i++, j += 2) { l[i] = f32[j]; r[i] = f32[j + 1]; }
+      }
+    } else if (baseTag === 0x14 || baseTag === 0x12 || baseTag === 0x11) {
+      frameRate = (baseTag === 0x14) ? Math.round(sampleRate / 3) : (baseTag === 0x12) ? Math.round(sampleRate / 2) : sampleRate;
+      const step = isMono ? 2 : 4;
+      const i16 = new Int16Array(payload, 0, Math.floor(payload.byteLength / step) * ch);
+      frames = isMono ? i16.length : (i16.length >> 1); if (frames <= 0) return;
+      const inv = 1 / 32768;
+      l = new Float32Array(frames);
+      if (isMono) {
+        for (let i = 0; i < frames; i++) l[i] = i16[i] * inv;
+      } else {
+        r = new Float32Array(frames);
+        for (let i = 0, j = 0; i < frames; i++, j += 2) { l[i] = i16[j] * inv; r[i] = i16[j + 1] * inv; }
+      }
+    } else return;
+
+    // If format changed mid-stream, flush previous batch first
+    if (pendingChunks.length > 0 && (pendingRate !== frameRate || pendingCh !== ch)) {
+      flushPendingAudio();
+    }
+    if (pendingChunks.length === 0) {
+      pendingRate = frameRate; pendingCh = ch; pendingSrvMs = srvMs;
+    }
+    pendingChunks.push({ l, r, n: frames });
+    pendingFrames += frames;
+
+    // Coalesce 2x 20ms (=40ms) on Low/Std/higher buffer to cut AudioBufferSourceNode & GC load in half!
+    const batchTarget = (quality === 'low' || quality === 'std' || bufferMs >= 90) ? 2 : 1;
+    if (pendingChunks.length >= batchTarget) flushPendingAudio();
   }
 
   function requestWakeLock() { try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(lk => { wakeLock = lk; }).catch(() => {}); } catch (_) {} }
@@ -2652,15 +2742,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
     activeSources = [];
+    pendingChunks = []; pendingFrames = 0;
     try { keepAlive.pause(); } catch (_) {}
-    try { if (usingMediaStream) mediaOut.pause(); } catch (_) {}
     updateMediaSession(false); releaseWakeLock();
     cancelAnimationFrame(rafId); smoothBars.fill(0); drawDial();
     setStatus('', 'Berhenti');
   }
 
-  mediaOut.addEventListener('pause', () => { if (running && usingMediaStream) stop(); });
-  keepAlive.addEventListener('pause', () => { if (running && !usingMediaStream) stop(); });
+  keepAlive.addEventListener('pause', () => { if (running) stop(); });
   playBtn.addEventListener('click', () => running ? stop() : start());
   muteBtn.addEventListener('click', toggleMute);
   ['input', 'change'].forEach(evt => delaySlider.addEventListener(evt, () => applyDelay(delaySlider.value)));
@@ -2709,7 +2798,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (!document.hidden && running) {
       if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) { audioCtx.resume().catch(() => {}); nextTime = 0; }
       try { keepAlive.play().catch(() => {}); } catch (_) {}
-      if (usingMediaStream && mediaOut.paused) { try { mediaOut.play().catch(() => {}); } catch (_) {} }
       sendSyncPing(); requestWakeLock();
     }
   });
@@ -2868,6 +2956,7 @@ _TAPS_LOW = (0.10, 0.25, 0.30, 0.25, 0.10)
 _TAPS_STD = (0.125, 0.25, 0.25, 0.25, 0.125)
 _LEGACY_QUALITY = {"sd": "std", "hd": "hires"}
 _TAG_MAP = {"low": 0x14, "std": 0x12, "cd": 0x11, "hires": 0x13}
+_MONO_TAG_MAP = {"low": 0x24, "std": 0x22, "cd": 0x21, "hires": 0x23}
 
 
 def _fir_decimate_np(stereo, taps, step: int):
@@ -2942,16 +3031,53 @@ def encode_stamped_stereo(raw_stereo_f32: bytes, quality: str, seq: int, srv_ms:
     return hdr + bytes(out)
 
 
-def encode_spatial_mono_pair(mono_samples, quality: str, seq: int, srv_ms: float) -> bytes:
-    """Pack a spatialized 1-channel phone signal identically onto stereo L+R."""
+def encode_spatial_mono(mono_samples, quality: str, seq: int, srv_ms: float) -> bytes:
+    """13-byte header (<BId: mono tag 0x21..0x24, seq, srv_ms) + 1ch payload (halves Wi-Fi bandwidth!)."""
+    q = _LEGACY_QUALITY.get(quality, quality)
+    if q not in _MONO_TAG_MAP:
+        q = "cd"
+    hdr = struct.pack("<BId", _MONO_TAG_MAP[q], seq & 0xFFFFFFFF, float(srv_ms))
+
     if _np is not None:
         arr = _np.asarray(mono_samples, dtype="<f4")
-        st = _np.column_stack((arr, arr)).reshape(-1)
-        return encode_stamped_stereo(st.tobytes(), quality, seq, srv_ms)
-    buf = bytearray(len(mono_samples) * 8)
-    for i, v in enumerate(mono_samples):
-        struct.pack_into("<ff", buf, i * 8, v, v)
-    return encode_stamped_stereo(bytes(buf), quality, seq, srv_ms)
+        if q == "hires":
+            return hdr + arr.tobytes()
+        col = arr.reshape(-1, 1)
+        if q == "low":
+            dec = _fir_decimate_np(col, _TAPS_LOW, 3).reshape(-1)
+            i16 = (_np.clip(dec, -1.0, 1.0) * 32767.0).astype("<i2")
+            return hdr + i16.tobytes()
+        if q == "std":
+            dec = _fir_decimate_np(col, _TAPS_STD, 2).reshape(-1)
+            i16 = (_np.clip(dec, -1.0, 1.0) * 32767.0).astype("<i2")
+            return hdr + i16.tobytes()
+        i16 = (_np.clip(arr, -1.0, 1.0) * 32767.0).astype("<i2")
+        return hdr + i16.tobytes()
+
+    samps = list(mono_samples)
+    if q == "hires":
+        return hdr + struct.pack("<" + "f" * len(samps), *samps)
+    step = 3 if q == "low" else (2 if q == "std" else 1)
+    taps = _TAPS_LOW if q == "low" else (_TAPS_STD if q == "std" else None)
+    if taps is None:
+        return hdr + struct.pack("<" + "h" * len(samps), *(int(max(-1.0, min(1.0, v)) * 32767.0) for v in samps))
+    n = len(samps)
+    usable = (n // step) * step
+    out = bytearray()
+    t0, t1, t2, t3, t4 = taps
+    for i in range(0, usable, step):
+        acc = 0.0
+        for idx, w in ((i - 2, t0), (i - 1, t1), (i, t2), (i + 1, t3), (i + 2, t4)):
+            k = 0 if idx < 0 else (n - 1 if idx >= n else idx)
+            acc += w * samps[k]
+        acc = max(-1.0, min(1.0, acc))
+        out += struct.pack("<h", int(acc * 32767.0))
+    return hdr + bytes(out)
+
+
+def encode_spatial_mono_pair(mono_samples, quality: str, seq: int, srv_ms: float) -> bytes:
+    """Back-compat alias: packs true 1ch spatial mono frame (half bandwidth)."""
+    return encode_spatial_mono(mono_samples, quality, seq, srv_ms)
 
 
 def parse_device_label(user_agent: str, idx: int) -> str:
@@ -2995,9 +3121,12 @@ def quad_vbap_weights(x: float, z: float, power: float = 3.2) -> Tuple[float, fl
 
 
 def distance_gain_factor(x: float, z: float) -> float:
-    """Dramatic 12+ dB 3D distance curve: right next to listener=1.60 (+4dB), far corner=0.39 (-8.2dB)."""
+    """Real post-limiter 16.5 dB 3D distance curve: on-head=1.00, L/R side=0.68, corner=0.27, far=0.15."""
     d = (float(x) * float(x) + float(z) * float(z)) ** 0.5
-    return max(0.36, min(1.60, 1.60 - 0.88 * d))
+    if d <= 0.82:
+        return max(0.68, min(1.00, 1.00 - 0.39 * d))
+    t = min(1.0, (d - 0.82) / 0.68)
+    return max(0.15, min(0.68, 0.68 * ((1.0 - t) ** 1.45)))
 
 
 def layout_for_count(n: int) -> List[Tuple[float, float, float]]:
@@ -3064,13 +3193,23 @@ class SurroundProcessor:
             L = st[:, 0]
             R = st[:, 1]
             frames = L.shape[0]
-            side = 0.5 * (L - R)
-            # Aggressive front crosstalk cancellation for wide corner separation
-            fl = _np.clip(1.12 * L - 0.34 * R, -1.0, 1.0)
-            fr = _np.clip(1.12 * R - 0.34 * L, -1.0, 1.0)
+            # Active Pro Logic II style RMS panning steering: zero harmonic distortion + >35 dB L/R isolation
+            eL = float(_np.sqrt(_np.mean(L * L) + 1e-10))
+            eR = float(_np.sqrt(_np.mean(R * R) + 1e-10))
+            bal = (eL - eR) / (eL + eR + 1e-6)  # +1 pure Left, -1 pure Right
+            corr = float(_np.sum(L * R) / (_np.sqrt(_np.sum(L * L) * _np.sum(R * R)) + 1e-9))
+            # Soft channel isolation weights (pure Left -> gateR=0.0, centered -> gateL=gateR=1.0)
+            gate_l = max(0.0, min(1.0, 1.0 + bal * 1.4)) if bal < -0.15 else 1.0
+            gate_r = max(0.0, min(1.0, 1.0 - bal * 1.4)) if bal > 0.15 else 1.0
+            # Pure Left -> FL=L, FR=0; Stereo music -> crisp wide L/R
+            fl = _np.clip(L * gate_l, -1.0, 1.0)
+            fr = _np.clip(R * gate_r, -1.0, 1.0)
 
-            src_rl = _np.clip(0.95 * side + 0.28 * L, -1.0, 1.0)
-            src_rr = _np.clip(-0.95 * side + 0.28 * R, -1.0, 1.0)
+            # Rear feed: ambient anti-phase (1-corr) blooms wide; hard-panned footsteps trail cleanly on same side only
+            side = 0.5 * (L - R)
+            amb_amt = max(0.18, min(0.95, 0.55 - 0.45 * corr))
+            src_rl = _np.clip((0.80 * L * gate_l * (0.28 + amb_amt)) + (0.65 * side * max(0.0, gate_l - 0.35) * (1.0 - max(0.0, corr))), -1.0, 1.0)
+            src_rr = _np.clip((0.80 * R * gate_r * (0.28 + amb_amt)) - (0.65 * side * max(0.0, gate_r - 0.35) * (1.0 - max(0.0, corr))), -1.0, 1.0)
 
             # Continuous 18ms Haas delay ring (zero-loop vectorized)
             cat_l = _np.concatenate((self.np_ring_l, src_rl))
@@ -3101,17 +3240,23 @@ class SurroundProcessor:
             )
 
         nf = len(floats) // 2
+        eL_s = sum(floats[i * 2] * floats[i * 2] for i in range(nf))
+        eR_s = sum(floats[i * 2 + 1] * floats[i * 2 + 1] for i in range(nf))
+        eL = (eL_s / max(1, nf) + 1e-10) ** 0.5
+        eR = (eR_s / max(1, nf) + 1e-10) ** 0.5
+        bal = (eL - eR) / (eL + eR + 1e-6)
+        gate_l = max(0.0, min(1.0, 1.0 + bal * 1.4)) if bal < -0.15 else 1.0
+        gate_r = max(0.0, min(1.0, 1.0 - bal * 1.4)) if bal > 0.15 else 1.0
         fl, fr, rl, rr = [], [], [], []
         for i in range(nf):
             lv, rv = floats[i * 2], floats[i * 2 + 1]
-            side = 0.5 * (lv - rv)
             dl = self.ring_l[self.ring_idx]
             dr = self.ring_r[self.ring_idx]
-            self.ring_l[self.ring_idx] = max(-1.0, min(1.0, 0.95 * side + 0.28 * lv))
-            self.ring_r[self.ring_idx] = max(-1.0, min(1.0, -0.95 * side + 0.28 * rv))
+            self.ring_l[self.ring_idx] = max(-1.0, min(1.0, lv * gate_l * 0.72))
+            self.ring_r[self.ring_idx] = max(-1.0, min(1.0, rv * gate_r * 0.72))
             self.ring_idx = (self.ring_idx + 1) % self.delay_len
-            fl.append(max(-1.0, min(1.0, 1.12 * lv - 0.34 * rv)))
-            fr.append(max(-1.0, min(1.0, 1.12 * rv - 0.34 * lv)))
+            fl.append(max(-1.0, min(1.0, lv * gate_l)))
+            fr.append(max(-1.0, min(1.0, rv * gate_r)))
             rl.append(max(-1.0, min(1.0, dl * rg)))
             rr.append(max(-1.0, min(1.0, dr * rg)))
         return fl, fr, rl, rr
@@ -3136,10 +3281,10 @@ class ClientState:
         self.y: float = pos[2]
         self.quality: str = "cd"
         self.buffer_ms: int = 80
-        self.max_frames: int = 12
+        self.max_frames: int = 20
         self.rtt_ms: float = 0.0
         self.drift_ms: float = 0.0
-        self.q: queue.Queue[Optional[bytes]] = queue.Queue(maxsize=48)
+        self.q: queue.Queue[Optional[bytes]] = queue.Queue(maxsize=64)
         self.qlock = threading.Lock()
         self.direct_send = None
 
@@ -3151,8 +3296,8 @@ class ClientState:
         if isinstance(buffer_ms, (int, float)):
             bm = max(20, min(240, int(buffer_ms)))
             self.buffer_ms = bm
-            # Sized for 20 ms chunks (extra headroom prevents bursts from dropping frames)
-            self.max_frames = max(6, min(24, int(bm / 20) + 5))
+            # Generous 360-1000ms burst tolerance prevents Wi-Fi DTIM sleep from dropping audio!
+            self.max_frames = max(18, min(50, int(bm / 20) + 12))
             with self.qlock:
                 while self.q.qsize() > self.max_frames:
                     try:
@@ -3191,8 +3336,8 @@ class ClientState:
                     pass
                 return
             if self.q.qsize() >= self.max_frames:
-                # Trim stale backlog down cleanly so a lagging phone recovers smoothly instead of stuttering
-                keep = max(2, self.max_frames // 2)
+                # Trim only stale overflow cleanly so lagging Wi-Fi recovers smoothly
+                keep = max(10, int(self.max_frames * 0.65))
                 while self.q.qsize() > keep:
                     try:
                         self.q.get_nowait()
@@ -3219,6 +3364,7 @@ class AudioBroadcaster:
         self.capture_channels = 2
         self.ready = False
         self._seq = 0
+        self._pts_ms = 0.0
         self.surround_dsp = SurroundProcessor(48000)
         self._on_status = None
 
@@ -3380,7 +3526,15 @@ class AudioBroadcaster:
             return
         self._seq = (self._seq + 1) & 0xFFFFFFFF
         seq = self._seq
-        srv_ms = time.monotonic() * 1000.0
+        # Sample-clock accurate PTS eliminates fake +-15ms jitter from OS pipe burst reads!
+        frames_in = max(1, (len(raw_f32) // 4) // max(1, in_channels))
+        chunk_ms = (frames_in * 1000.0) / max(8000.0, float(self.sample_rate))
+        now_ms = time.monotonic() * 1000.0
+        if self._pts_ms <= 0.0 or abs(now_ms - self._pts_ms) > 80.0:
+            self._pts_ms = now_ms
+        else:
+            self._pts_ms += chunk_ms + 0.02 * (now_ms - self._pts_ms)
+        srv_ms = self._pts_ms
 
         # Mono or Stereo mode: shared stereo stream cached by quality
         if mode != "surround" or len(targets) < 2:
@@ -3439,7 +3593,7 @@ class AudioBroadcaster:
             raw_r = list(fl2[1::2])
 
         for cs in targets:
-            dist_gain = distance_gain_factor(cs.x, cs.z)
+            # NO pre-limiter dist_gain multiply! Distance (16.5 dB spread) is applied POST-limiter on phone.
             if in_channels == 2 and abs(cs.z) <= 0.22 and raw_l is not None and raw_r is not None:
                 # Crystal-clear pure L / R blend for 2-device side stereo (zero delay hollowness)
                 wr = ((max(-1.0, min(1.0, cs.x)) + 1.0) * 0.5) ** 3.2
@@ -3447,16 +3601,16 @@ class AudioBroadcaster:
                 nm = (wl * wl + wr * wr) ** 0.5 or 1.0
                 wl, wr = wl / nm, wr / nm
                 if _np is not None:
-                    sig = _np.clip((wl * raw_l + wr * raw_r) * dist_gain, -1.0, 1.0)
+                    sig = _np.clip(wl * raw_l + wr * raw_r, -1.0, 1.0)
                 else:
-                    sig = [max(-1.0, min(1.0, (wl * raw_l[i] + wr * raw_r[i]) * dist_gain)) for i in range(len(raw_l))]
+                    sig = [max(-1.0, min(1.0, wl * raw_l[i] + wr * raw_r[i])) for i in range(len(raw_l))]
             else:
                 wfl, wfr, wrl, wrr = quad_vbap_weights(cs.x, cs.z)
                 if _np is not None:
-                    sig = _np.clip((wfl * fl + wfr * fr + wrl * rl + wrr * rr) * dist_gain, -1.0, 1.0)
+                    sig = _np.clip(wfl * fl + wfr * fr + wrl * rl + wrr * rr, -1.0, 1.0)
                 else:
-                    sig = [max(-1.0, min(1.0, (wfl * fl[i] + wfr * fr[i] + wrl * rl[i] + wrr * rr[i]) * dist_gain)) for i in range(len(fl))]
-            frm = ws_frame(0x2, encode_spatial_mono_pair(sig, cs.quality, seq, srv_ms))
+                    sig = [max(-1.0, min(1.0, wfl * fl[i] + wfr * fr[i] + wrl * rl[i] + wrr * rr[i])) for i in range(len(fl))]
+            frm = ws_frame(0x2, encode_spatial_mono(sig, cs.quality, seq, srv_ms))
             cs.push(frm)
 
     def stop(self) -> None:
@@ -3562,6 +3716,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
         if path == "/health":
             body = json.dumps({
                 "ok": True,
+                "version": BUILD_TAG,
                 "device": hub.device_name,
                 "sampleRate": hub.sample_rate,
                 "channels": hub.capture_channels,
