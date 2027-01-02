@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -110,6 +111,12 @@ namespace ResonixCapture
 
         [DllImport("ole32.dll")]
         private static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+        [DllImport("winmm.dll")]
+        private static extern uint timeBeginPeriod(uint uPeriod);
+
+        [DllImport("winmm.dll")]
+        private static extern uint timeEndPeriod(uint uPeriod);
 
         private static string EscapeJson(string s)
         {
@@ -229,6 +236,7 @@ namespace ResonixCapture
             IAudioClient audioClient = null;
             IAudioCaptureClient captureClient = null;
             IntPtr pMixFormat = IntPtr.Zero;
+            bool timerSet = false;
 
             try
             {
@@ -333,6 +341,9 @@ namespace ResonixCapture
                     return 1;
                 }
 
+                timeBeginPeriod(1);
+                timerSet = true;
+
                 Console.Error.WriteLine(
                     "{\"device\":\"" + EscapeJson(deviceName) +
                     "\",\"sampleRate\":" + sampleRate +
@@ -344,6 +355,11 @@ namespace ResonixCapture
 
                 Stream stdout = Console.OpenStandardOutput();
                 byte[] outBuf = new byte[4096 * bytesPerFrameOut];
+                int silenceFrames = Math.Max(1, (int)(sampleRate / 100));
+                int silenceBytes = silenceFrames * bytesPerFrameOut;
+                byte[] silenceBuf = new byte[silenceBytes];
+                long ticksPerMs = Math.Max(1, Stopwatch.Frequency / 1000);
+                long lastAudioTick = Stopwatch.GetTimestamp();
                 int lastCheckTick = Environment.TickCount;
                 int bytesPerSample = bitsPerSample / 8;
 
@@ -358,12 +374,12 @@ namespace ResonixCapture
 
                     if (packetFrames == 0)
                     {
-                        if (unchecked(Environment.TickCount - lastCheckTick) >= 1000)
+                        if (unchecked(Environment.TickCount - lastCheckTick) >= 1500)
                         {
                             lastCheckTick = Environment.TickCount;
+                            IMMDevice currentDev = null;
                             try
                             {
-                                IMMDevice currentDev;
                                 if (enumerator.GetDefaultAudioEndpoint(0, 0, out currentDev) == 0 && currentDev != null)
                                 {
                                     string currentId;
@@ -372,6 +388,29 @@ namespace ResonixCapture
                                 }
                             }
                             catch { }
+                            finally
+                            {
+                                if (currentDev != null)
+                                {
+                                    try { Marshal.ReleaseComObject(currentDev); } catch { }
+                                }
+                            }
+                        }
+                        long nowTick = Stopwatch.GetTimestamp();
+                        if ((nowTick - lastAudioTick) >= ticksPerMs * 25)
+                        {
+                            try
+                            {
+                                stdout.Write(silenceBuf, 0, silenceBytes);
+                                stdout.Flush();
+                            }
+                            catch (IOException)
+                            {
+                                return 0;
+                            }
+                            long nextTick = lastAudioTick + ticksPerMs * 10;
+                            long floorTick = nowTick - ticksPerMs * 15;
+                            lastAudioTick = nextTick < floorTick ? floorTick : nextTick;
                         }
                         Thread.Sleep(2);
                         continue;
@@ -452,6 +491,7 @@ namespace ResonixCapture
                             {
                                 stdout.Write(outBuf, 0, outBytes);
                                 stdout.Flush();
+                                lastAudioTick = Stopwatch.GetTimestamp();
                             }
                             catch (IOException)
                             {
@@ -482,6 +522,10 @@ namespace ResonixCapture
             }
             finally
             {
+                if (timerSet)
+                {
+                    try { timeEndPeriod(1); } catch { }
+                }
                 if (audioClient != null)
                 {
                     try { audioClient.Stop(); } catch { }

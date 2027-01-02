@@ -11,17 +11,19 @@ import json
 import os
 import queue
 import re
+import shutil
 import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import zlib
 from typing import Dict, List, Optional, Tuple
 
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-BUILD_TAG = "v2.7"
+BUILD_TAG = "v3.0"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -736,6 +738,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   .glass-seg.cols-4{grid-template-columns:repeat(4,1fr)}
   .glass-seg.cols-3{grid-template-columns:repeat(3,1fr)}
+  .glass-seg.cols-2{grid-template-columns:repeat(2,1fr)}
   .glass-seg.is-popped{z-index:20}
   .glass-seg.shake{animation:segShake .34s ease}
   @keyframes segShake{
@@ -979,8 +982,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);
     contain:layout style;
   }
-  .foot-row{display:flex;justify-content:space-between;gap:12px}
+  .foot-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
   .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:236px}
+  .copy-btn{
+    padding:3px 9px;border-radius:7px;border:1px solid var(--line);
+    background:var(--fader-track);color:var(--bronze);font-size:10px;font-weight:600;
+    cursor:pointer;letter-spacing:.03em;white-space:nowrap;
+  }
+  .copy-btn:active{border-color:var(--line-strong);transform:scale(0.96)}
 </style>
 </head>
 <body>
@@ -1030,9 +1039,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     <div class="ctrl-box sans">
       <div class="ctrl-top">
         <span class="ctrl-label">Stabilitas / Buffer</span>
-        <span class="ctrl-read"><span id="delayMs">120</span> ms<span id="delayTier" class="acc">&middot; Seimbang</span><span id="liveBuf" class="live-buf"></span></span>
+        <span class="ctrl-read"><span id="delayMs">140</span> ms<span id="delayTier" class="acc">&middot; Seimbang</span><span id="liveBuf" class="live-buf"></span></span>
       </div>
-      <input id="delaySlider" class="hifi" type="range" min="20" max="240" step="5" value="120">
+      <input id="delaySlider" class="hifi" type="range" min="20" max="240" step="5" value="140">
       <div class="scale">
         <span>Super Ultra</span>
         <span>Seimbang</span>
@@ -1041,8 +1050,20 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
       <div class="glass-block">
         <div class="glass-head">
+          <span class="glass-title">Mesin</span>
+          <span id="engineMeta" class="glass-spec">Anti-Lag &middot; Lossless</span>
+        </div>
+        <div id="eSeg" class="glass-seg cols-2" style="--seg-count:2" role="radiogroup" aria-label="Mesin audio">
+          <div class="glass-thumb"></div>
+          <span class="glass-opt on" data-engine="native">Native</span>
+          <span class="glass-opt" data-engine="sync">Sync</span>
+        </div>
+      </div>
+
+      <div class="glass-block">
+        <div class="glass-head">
           <span class="glass-title">Kualitas</span>
-          <span id="qSpec" class="glass-spec">48.0 kHz &middot; 32-bit float &middot; 3.07 Mbps</span>
+          <span id="qSpec" class="glass-spec">48.0 kHz &middot; 24-bit Lossless</span>
         </div>
         <div id="qSeg" class="glass-seg cols-4" style="--seg-count:4" role="radiogroup" aria-label="Kualitas audio">
           <div class="glass-thumb"></div>
@@ -1106,9 +1127,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
     <footer class="foot sans">
       <div class="foot-row"><span>Sumber</span><span id="devName">Menunggu koneksi</span></div>
-      <div class="foot-row"><span>Format</span><span id="fmtInfo">Hi-Res &middot; 48.0 kHz &middot; 32-bit float &middot; 3.07 Mbps</span></div>
+      <div class="foot-row"><span>Format</span><span id="fmtInfo">Hi-Res &middot; 48.0 kHz &middot; Lossless</span></div>
       <div class="foot-row"><span>Perangkat</span><span id="listenerCnt">-</span></div>
-      <div class="foot-row"><span>Versi</span><span>Resonix v2.7</span></div>
+      <div class="foot-row"><span>Player Luar</span><button id="copyStreamBtn" class="copy-btn" type="button">Salin URL</button></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v3.0</span></div>
     </footer>
   </section>
 
@@ -1198,10 +1220,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
 </main>
 
+<audio id="nativeOut" playsinline webkit-playsinline preload="none" style="display:none"></audio>
 <audio id="keepAlive" src="/keepalive.wav" playsinline webkit-playsinline loop preload="auto" style="display:none"></audio>
 
 <script>
 (() => {
+  const SERVER_HAS_FFMPEG = __HAS_FFMPEG__;
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
                 (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -1229,6 +1253,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   const QUALITY_OPTS = ['low', 'std', 'cd', 'hires'];
   const MODE_OPTS = ['mono', 'stereo', 'surround'];
+  const ENGINE_OPTS = ['native', 'sync'];
   const LEGACY_Q = { sd: 'std', hd: 'hires' };
   const QUALITY_INFO = {
     low:   { name: 'Low',    div: 3, bits: '16-bit',       bitNum: 16 },
@@ -1255,6 +1280,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const devName = document.getElementById('devName');
   const fmtInfo = document.getElementById('fmtInfo');
   const qSpec = document.getElementById('qSpec');
+  const engineMeta = document.getElementById('engineMeta');
+  const copyStreamBtn = document.getElementById('copyStreamBtn');
   const modeMeta = document.getElementById('modeMeta');
   const surrOpt = document.getElementById('surrOpt');
   const surrLockIco = document.getElementById('surrLockIco');
@@ -1271,6 +1298,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const muteIcon = document.getElementById('muteIcon');
   const canvas = document.getElementById('spec');
   const ctx2d = canvas.getContext('2d');
+  const nativeOut = document.getElementById('nativeOut');
   const keepAlive = document.getElementById('keepAlive');
 
   const viewHome = document.getElementById('viewHome');
@@ -1309,6 +1337,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let muted = false;
   let volumePct = 100;
   let lastVolume = 100;
+  let engine = SERVER_HAS_FFMPEG ? 'native' : 'sync';
+  let nativeFallbackUsed = false;
+  let switchingEngine = false;
   let quality = 'hires';
   let roomMode = 'stereo';
   let myClientId = 0;
@@ -1316,7 +1347,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let roomRearGain = 1.15;
   let roomSourceChannels = 2;
   let selectedDevId = 0;
-  let bufferMs = Number(delaySlider.value) || 120;
+  let bufferMs = Number(delaySlider.value) || 140;
   let targetDelay = bufferMs / 1000;
   let eqGains = new Array(EQ_BANDS.length).fill(0);
   let activePreset = 'Flat';
@@ -1392,11 +1423,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     viewSurr.classList.toggle('active', v === 'surround');
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (v === 'home') {
+      if (eGlassCtrl) eGlassCtrl.sync(true);
       if (qGlassCtrl) qGlassCtrl.sync(true);
       if (mGlassCtrl) mGlassCtrl.sync(true);
       renderVolumeUI();
       cancelAnimationFrame(roomRafId);
-      if (running && !document.hidden) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
+      if (running && engine === 'sync' && !document.hidden) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
+      else drawDial();
     } else if (v === 'surround') {
       cancelAnimationFrame(rafId);
       if (!document.hidden) startRoomLoop();
@@ -1480,10 +1513,57 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     statusText.textContent = text;
   }
 
+  function nativeStreamUrl(fallbackAac) {
+    if (isIOS) {
+      if (fallbackAac || quality !== 'hires') return quality === 'low' ? '/stream_low.aac' : '/stream.aac';
+      return '/hls/alac/live.m3u8';
+    }
+    if (fallbackAac) return quality === 'low' ? '/stream_low.aac' : '/stream.aac';
+    if (quality === 'hires') return '/stream.flac';
+    if (quality === 'cd') return '/stream16.flac';
+    if (quality === 'std') return '/stream.aac';
+    return '/stream_low.aac';
+  }
+
+  function nativeFormatText() {
+    if (isIOS) {
+      if (quality === 'hires' && !nativeFallbackUsed) return 'ALAC 24-bit Lossless';
+      return quality === 'low' ? 'AAC 192 kbps' : 'AAC 320 kbps';
+    }
+    if (nativeFallbackUsed) return quality === 'low' ? 'AAC 192 kbps' : 'AAC 320 kbps';
+    if (quality === 'hires') return 'FLAC 24-bit Lossless';
+    if (quality === 'cd') return 'FLAC 16-bit Lossless';
+    if (quality === 'std') return 'AAC 320 kbps';
+    return 'AAC 192 kbps';
+  }
+
+  function getExternalStreamPath() {
+    if (!SERVER_HAS_FFMPEG) return '/stream.wav';
+    if (isIOS) return '/hls/alac/live.m3u8';
+    return '/stream.flac';
+  }
+
+  function updateEngineUI() {
+    if (engineMeta) {
+      engineMeta.textContent = engine === 'native'
+        ? ('Anti-Lag · ' + nativeFormatText())
+        : 'Low-Latency · EQ · 3D';
+    }
+    document.querySelectorAll('[data-engine]').forEach(el => el.classList.toggle('on', el.dataset.engine === engine));
+    if (eGlassCtrl) eGlassCtrl.sync(true);
+  }
+
   function updateFormatLabel() {
     const info = QUALITY_INFO[quality] || QUALITY_INFO.hires;
     const effRate = sampleRate / info.div;
     const effKhz = (effRate / 1000).toFixed(1);
+    if (engine === 'native') {
+      const nf = nativeFormatText();
+      qSpec.textContent = effKhz + ' kHz · ' + nf;
+      fmtInfo.textContent = info.name + ' · ' + effKhz + ' kHz · ' + nf;
+      updateEngineUI();
+      return;
+    }
     const chCount = (roomMode === 'surround' && roomDevices.length >= 2) ? 1 : 2;
     const nomBps = effRate * chCount * info.bitNum;
     const nomStr = nomBps >= 1000000 ? (nomBps / 1000000).toFixed(2) + ' Mbps' : Math.round(nomBps / 1000) + ' kbps';
@@ -1491,6 +1571,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const spec = effKhz + ' kHz · ' + info.bits + ' · ' + rateStr;
     qSpec.textContent = spec;
     fmtInfo.textContent = info.name + ' · ' + spec + (roomMode === 'surround' ? ' · Quad' : '');
+    updateEngineUI();
   }
 
   function wsSend(obj) {
@@ -1498,17 +1579,17 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       try { ws.send(JSON.stringify(obj)); } catch (_) {}
     }
   }
-  function sendTune() { wsSend({ type: 'tune', bufferMs: bufferMs, quality: quality }); }
+  function sendTune() { wsSend({ type: 'tune', bufferMs: bufferMs, quality: quality, engine: engine }); }
 
   function applyDelay(ms) {
     const v = clamp(Math.round(Number(ms)), 20, 240);
     bufferMs = v; targetDelay = v / 1000;
     delayMsEl.textContent = String(v);
     delayTierEl.textContent = ' · ' + delayTierName(v);
-    try { localStorage.setItem('resonix_delay_v27', String(v)); } catch (_) {}
-    if (audioCtx && running && roomMode !== 'surround') {
+    try { localStorage.setItem('resonix_delay_v30', String(v)); } catch (_) {}
+    if (audioCtx && running && engine === 'sync' && roomMode !== 'surround') {
       const now = audioCtx.currentTime;
-      const maxEnd = now + targetDelay + 0.04;
+      const maxEnd = now + targetDelay + 0.06;
       const kept = [];
       for (let i = 0; i < activeSources.length; i++) {
         const entry = activeSources[i];
@@ -1550,19 +1631,59 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (softClip) softClip.curve = makeSoftClipCurve(quality === 'hires' ? 1.35 : 1.55, 0.97);
   }
 
+  let eGlassCtrl = null;
   let qGlassCtrl = null;
   let mGlassCtrl = null;
+
+  function applyEngine(eng) {
+    const want = (eng === 'native' && SERVER_HAS_FFMPEG) ? 'native' : 'sync';
+    if (want === engine) { updateEngineUI(); return; }
+    engine = want;
+    nativeFallbackUsed = false;
+    try { localStorage.setItem('resonix_engine_v30', engine); } catch (_) {}
+    if (engine === 'native' && roomMode === 'surround') {
+      wsSend({ type: 'set_mode', mode: 'stereo' });
+    }
+    updateFormatLabel();
+    sendTune();
+    if (running) {
+      switchingEngine = true;
+      if (engine === 'native') {
+        for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
+        activeSources = [];
+        try { keepAlive.pause(); } catch (_) {}
+        cancelAnimationFrame(rafId);
+        lastLiveBufTxt = ''; liveBufEl.textContent = '';
+        drawDial();
+        startNativeStream(false);
+      } else {
+        stopNativeStream();
+        setupAudio();
+        nextTime = 0;
+        if (!document.hidden && activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
+      }
+      setTimeout(() => { switchingEngine = false; }, 120);
+    } else {
+      drawDial();
+    }
+  }
 
   function applyQuality(q) {
     q = LEGACY_Q[q] || q;
     if (!QUALITY_INFO[q]) q = 'hires';
     quality = q;
+    nativeFallbackUsed = false;
     document.querySelectorAll('[data-q]').forEach(el => el.classList.toggle('on', el.dataset.q === q));
     if (qGlassCtrl) qGlassCtrl.sync();
     applyLimiterForQuality();
     updateFormatLabel();
-    try { localStorage.setItem('resonix_quality_v27', q); } catch (_) {}
+    try { localStorage.setItem('resonix_quality_v30', q); } catch (_) {}
     sendTune();
+    if (running && engine === 'native') {
+      switchingEngine = true;
+      startNativeStream(false);
+      setTimeout(() => { switchingEngine = false; }, 120);
+    }
   }
 
   function roleForPos(x, z) {
@@ -1756,6 +1877,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       if (mGlassCtrl) mGlassCtrl.sync(true);
       return;
     }
+    if (mode === 'surround' && engine !== 'sync') {
+      applyEngine('sync');
+    }
     if (ws && ws.readyState === WebSocket.OPEN) {
       wsSend({ type: 'set_mode', mode: mode });
     } else {
@@ -1875,6 +1999,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (v > 0) { lastVolume = v; if (muted) { muted = false; muteBtn.classList.remove('muted'); } }
     renderVolumeUI(); updateMuteIcon();
     if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : volumeGainForPct(v), audioCtx.currentTime, 0.012);
+    try { nativeOut.muted = muted; nativeOut.volume = muted ? 0 : clamp(v / 100, 0, 1); } catch (_) {}
   }
   function updateMuteIcon() {
     const off = muted || volumePct === 0;
@@ -1887,6 +2012,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (!muted && volumePct === 0) setVolume(lastVolume || 100);
     renderVolumeUI(); updateMuteIcon();
     if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : volumeGainForPct(volumePct), audioCtx.currentTime, 0.012);
+    try { nativeOut.muted = muted; nativeOut.volume = muted ? 0 : clamp(volumePct / 100, 0, 1); } catch (_) {}
   }
   (() => {
     let input = null, armed = false, timer = null, startY = 0, startVol = 100;
@@ -2388,10 +2514,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (myClientId) chimePulseUntil[myClientId] = nowPerf() + 900;
   }
 
-  // ---- Circular 64-Bar Radial Spectrum (320x320, precomputed trig, 25fps cap, offscreen pause) ----
+  // ---- Circular 64-Bar Radial Spectrum (Batched 2-draw-call, 20fps Sync, static ring Native) ----
   function drawDial(ts) {
-    if (running && (document.hidden || activeView !== 'home')) return;
-    if (running && typeof ts === 'number' && ts - lastDialDraw < 38) {
+    const animate = running && engine === 'sync' && !document.hidden && activeView === 'home';
+    if (animate && typeof ts === 'number' && ts - lastDialDraw < 48) {
       rafId = requestAnimationFrame(drawDial);
       return;
     }
@@ -2401,36 +2527,111 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const specA = getCssVar('--spec-a') || '#cfd3d9';
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
-    if (!dialGrad) {
-      dialGrad = ctx2d.createRadialGradient(cx, cy, baseR, cx, cy, baseR + maxLen);
-      dialGrad.addColorStop(0, specA);
-      dialGrad.addColorStop(1, specB);
-    }
     ctx2d.clearRect(0, 0, w, h);
-    ctx2d.strokeStyle = 'rgba(207,211,217,0.16)'; ctx2d.lineWidth = 1.4;
+    ctx2d.strokeStyle = (running && engine === 'native') ? specB : 'rgba(207,211,217,0.16)';
+    ctx2d.lineWidth = (running && engine === 'native') ? 2.4 : 1.4;
     ctx2d.beginPath(); ctx2d.arc(cx, cy, baseR - 4, 0, Math.PI * 2); ctx2d.stroke();
-    if (running && analyser && freqData) analyser.getByteFrequencyData(freqData);
     ctx2d.lineCap = 'round';
-    ctx2d.strokeStyle = running ? dialGrad : mutedCol;
+    if (running && engine === 'native') {
+      // Static crisp bronze active halo -> ZERO FPS loop overhead in Native mode!
+      ctx2d.strokeStyle = specB; ctx2d.lineWidth = 2.2; ctx2d.globalAlpha = 0.72;
+      ctx2d.beginPath();
+      for (let i = 0; i < BARS; i++) {
+        const len = (i % 4 === 0) ? 11 : 5;
+        const c = BAR_COS[i], s = BAR_SIN[i];
+        ctx2d.moveTo(cx + c * baseR, cy + s * baseR);
+        ctx2d.lineTo(cx + c * (baseR + len), cy + s * (baseR + len));
+      }
+      ctx2d.stroke();
+      ctx2d.globalAlpha = 1;
+      return;
+    }
+    if (running && analyser && freqData) analyser.getByteFrequencyData(freqData);
+    const active = running && engine === 'sync';
+    // Path 1: Silver base segments (single batched draw call)
+    ctx2d.strokeStyle = active ? specA : mutedCol;
+    ctx2d.lineWidth = active ? 2.6 : 1.4;
+    ctx2d.globalAlpha = active ? 0.68 : 0.36;
+    ctx2d.beginPath();
     for (let i = 0; i < BARS; i++) {
       let target = 0;
-      if (running && freqData) {
+      if (active && freqData) {
         const hi = i < BARS / 2 ? i : (BARS - 1 - i);
         target = freqData[Math.min(freqData.length - 1, Math.floor(hi * 2.2) + 1)] / 255.0;
       }
       const v = smoothBars[i] * 0.72 + target * 0.28;
       smoothBars[i] = v < 0.008 ? 0 : v;
-      const cos = BAR_COS[i], sin = BAR_SIN[i], isMajor = (i % 8 === 0);
-      const len = running ? (6 + smoothBars[i] * (0.85 + 0.15 * smoothBars[i]) * maxLen) : (isMajor ? 8 : 3.5);
-      const x1 = cx + cos * baseR, y1 = cy + sin * baseR, x2 = cx + cos * (baseR + len), y2 = cy + sin * (baseR + len);
-      ctx2d.beginPath(); ctx2d.moveTo(x1, y1); ctx2d.lineTo(x2, y2);
-      ctx2d.lineWidth = running ? 2.6 : (isMajor ? 1.8 : 1.2);
-      ctx2d.globalAlpha = running ? (0.42 + smoothBars[i] * 0.58) : (isMajor ? 0.52 : 0.26);
+      const isMajor = (i % 8 === 0);
+      const len = active ? (6 + smoothBars[i] * maxLen) : (isMajor ? 8 : 3.5);
+      const baseLen = active ? Math.min(len, 16) : len;
+      const c = BAR_COS[i], s = BAR_SIN[i];
+      ctx2d.moveTo(cx + c * baseR, cy + s * baseR);
+      ctx2d.lineTo(cx + c * (baseR + baseLen), cy + s * (baseR + baseLen));
+    }
+    ctx2d.stroke();
+    // Path 2: Bronze peak tips (single batched draw call)
+    if (active) {
+      ctx2d.strokeStyle = specB;
+      ctx2d.lineWidth = 2.6;
+      ctx2d.globalAlpha = 0.88;
+      ctx2d.beginPath();
+      for (let i = 0; i < BARS; i++) {
+        const len = 6 + smoothBars[i] * maxLen;
+        if (len > 15) {
+          const c = BAR_COS[i], s = BAR_SIN[i];
+          ctx2d.moveTo(cx + c * (baseR + 14), cy + s * (baseR + 14));
+          ctx2d.lineTo(cx + c * (baseR + len), cy + s * (baseR + len));
+        }
+      }
       ctx2d.stroke();
     }
     ctx2d.globalAlpha = 1;
-    if (running && !document.hidden && activeView === 'home') rafId = requestAnimationFrame(drawDial);
+    if (animate) rafId = requestAnimationFrame(drawDial);
   }
+
+  function startNativeStream(fallbackAac) {
+    nativeFallbackUsed = !!fallbackAac;
+    const url = nativeStreamUrl(nativeFallbackUsed) + '?t=' + Date.now();
+    try { nativeOut.pause(); } catch (_) {}
+    nativeOut.src = url;
+    nativeOut.muted = muted;
+    try { nativeOut.volume = muted ? 0 : clamp(volumePct / 100, 0, 1); } catch (_) {}
+    setStatus('wait', 'Buffering...');
+    updateFormatLabel();
+    const p = nativeOut.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        if (running && engine === 'native' && !nativeFallbackUsed) {
+          startNativeStream(true);
+        }
+      });
+    }
+  }
+
+  function stopNativeStream() {
+    try {
+      nativeOut.pause();
+      nativeOut.removeAttribute('src');
+      nativeOut.load();
+    } catch (_) {}
+  }
+
+  nativeOut.addEventListener('playing', () => {
+    if (running && engine === 'native') {
+      setStatus('live', 'Live · Native');
+      updateFormatLabel();
+      updateMediaSession(true);
+    }
+  });
+  nativeOut.addEventListener('waiting', () => {
+    if (running && engine === 'native') setStatus('wait', 'Buffering...');
+  });
+  nativeOut.addEventListener('pause', () => {
+    if (running && engine === 'native' && !switchingEngine) stop();
+  });
+  nativeOut.addEventListener('error', () => {
+    if (running && engine === 'native' && !nativeFallbackUsed) startNativeStream(true);
+  });
 
   // ---- Web Audio Graph (Android-Safe Playback Context + Dynamic Bypass + Post-Limiter 3D Distance) ----
   function setupAudio() {
@@ -2616,23 +2817,20 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         rateTrim = clamp(1.0 - errMs * 0.0004, 0.992, 1.008);
       }
     } else {
-      const effTarget = Math.max(0.04, targetDelay) + (adaptiveJitterMs / 1000.0);
+      const effTarget = Math.max(0.06, targetDelay) + (adaptiveJitterMs / 1000.0);
       const qAhead = nextTime - now;
       if (nextTime < now + 0.005) {
-        adaptiveJitterMs = Math.min(160, adaptiveJitterMs + 20);
+        adaptiveJitterMs = Math.min(180, adaptiveJitterMs + 20);
         cleanStreak = 0;
         nextTime = now + effTarget;
         fadedStart = true;
-      } else if (qAhead > effTarget + 0.34) {
+      } else if (qAhead > effTarget + 0.45) {
         return; // skip stale overflow cleanly without rewinding active audio
       } else {
-        if (qAhead > effTarget + 0.025) {
-          rateTrim = clamp(1.0 + (qAhead - effTarget) * 0.025, 1.0, 1.004);
-        } else if (qAhead < effTarget - 0.025) {
-          rateTrim = clamp(1.0 - (effTarget - qAhead) * 0.025, 0.996, 1.0);
-        }
+        // Strictly bit-exact rateTrim=1.0 in Stereo/Mono (eliminates 25Hz resampler boundary clicking!)
+        rateTrim = 1.0;
         cleanStreak++;
-        if (cleanStreak >= 80 && adaptiveJitterMs > 0) {
+        if (cleanStreak >= 100 && adaptiveJitterMs > 0) {
           adaptiveJitterMs = Math.max(0, adaptiveJitterMs - 2);
           cleanStreak = 0;
         }
@@ -2733,10 +2931,16 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function start() {
     running = true; playBtn.classList.add('active');
     rxBytesWin = 0; rxWinStart = nowPerf(); rxRateText = ''; lastLiveBufTxt = '';
-    setupAudio(); updateMediaSession(true); requestWakeLock(); connectWs();
+    if (engine === 'native' && SERVER_HAS_FFMPEG) {
+      startNativeStream(false);
+    } else {
+      if (engine === 'native') engine = 'sync';
+      setupAudio();
+    }
+    updateMediaSession(true); requestWakeLock(); connectWs();
     clearInterval(statsTimer);
     statsTimer = setInterval(() => {
-      if (!running || !audioCtx) {
+      if (!running || engine === 'native' || !audioCtx) {
         if (lastLiveBufTxt !== '') { lastLiveBufTxt = ''; liveBufEl.textContent = ''; }
         return;
       }
@@ -2751,13 +2955,15 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       }
     }, 500);
     cancelAnimationFrame(rafId);
-    if (!document.hidden && activeView === 'home') rafId = requestAnimationFrame(drawDial);
+    if (engine === 'sync' && !document.hidden && activeView === 'home') rafId = requestAnimationFrame(drawDial);
+    else drawDial();
   }
 
   function stop() {
     running = false; playBtn.classList.remove('active');
     clearTimeout(reconnectTimer); clearInterval(statsTimer); clearInterval(syncTimer);
     lastLiveBufTxt = ''; liveBufEl.textContent = ''; rxRateText = ''; updateFormatLabel();
+    stopNativeStream();
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
     activeSources = [];
@@ -2767,7 +2973,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     setStatus('', 'Berhenti');
   }
 
-  keepAlive.addEventListener('pause', () => { if (running) stop(); });
+  keepAlive.addEventListener('pause', () => { if (running && engine === 'sync' && !switchingEngine) stop(); });
   playBtn.addEventListener('click', () => running ? stop() : start());
   muteBtn.addEventListener('click', toggleMute);
   ['input', 'change'].forEach(evt => delaySlider.addEventListener(evt, () => applyDelay(delaySlider.value)));
@@ -2819,19 +3025,37 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       return;
     }
     if (running) {
-      if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) { audioCtx.resume().catch(() => {}); nextTime = 0; }
-      try { keepAlive.play().catch(() => {}); } catch (_) {}
+      if (engine === 'sync') {
+        if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) { audioCtx.resume().catch(() => {}); nextTime = 0; }
+        try { keepAlive.play().catch(() => {}); } catch (_) {}
+        if (activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
+      }
       sendSyncPing(); requestWakeLock();
-      if (activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
     }
     if (activeView === 'surround') startRoomLoop();
   });
+
+  if (copyStreamBtn) {
+    copyStreamBtn.addEventListener('click', () => {
+      const fullUrl = location.origin + getExternalStreamPath();
+      const done = () => {
+        copyStreamBtn.textContent = 'Tersalin!';
+        setTimeout(() => { copyStreamBtn.textContent = 'Salin URL'; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullUrl).then(done).catch(() => { prompt('URL Stream:', fullUrl); });
+      } else {
+        prompt('URL Stream:', fullUrl);
+      }
+    });
+  }
 
   let resizeTimer = null;
   function onViewportChange() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       drawWoodRings();
+      if (eGlassCtrl) eGlassCtrl.sync(true);
       if (qGlassCtrl) qGlassCtrl.sync(true);
       if (mGlassCtrl) mGlassCtrl.sync(true);
       renderVolumeUI();
@@ -2843,13 +3067,16 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   loadCustomPresets();
   buildEqUI();
   renderPresetButtons();
+  eGlassCtrl = bindGlassSegment(document.getElementById('eSeg'), ENGINE_OPTS, () => engine, applyEngine);
   qGlassCtrl = bindGlassSegment(document.getElementById('qSeg'), QUALITY_OPTS, () => quality, applyQuality);
   mGlassCtrl = bindGlassSegment(document.getElementById('mSeg'), MODE_OPTS, () => roomMode, requestModeChange);
 
   try {
     const st = localStorage.getItem('resonix_theme'); if (st) applyTheme(st);
-    const sq = localStorage.getItem('resonix_quality_v27'); if (sq) applyQuality(sq);
-    const sd = localStorage.getItem('resonix_delay_v27'); if (sd) { delaySlider.value = sd; applyDelay(sd); }
+    const se_eng = localStorage.getItem('resonix_engine_v30');
+    if (se_eng) engine = (se_eng === 'native' && SERVER_HAS_FFMPEG) ? 'native' : 'sync';
+    const sq = localStorage.getItem('resonix_quality_v30'); if (sq) applyQuality(sq);
+    const sd = localStorage.getItem('resonix_delay_v30'); if (sd) { delaySlider.value = sd; applyDelay(sd); }
     const se = localStorage.getItem('resonix_eq8');
     const sp = localStorage.getItem('resonix_eq_preset_name');
     if (se) {
@@ -2949,28 +3176,200 @@ ICON_PNG_PATH = os.path.join(ASSETS_DIR, "resonix_256.png")
 LOGO_PNG_PATH = os.path.join(ASSETS_DIR, "resonix_logo_512.png")
 
 
+def find_ffmpeg() -> Optional[str]:
+    hit = shutil.which("ffmpeg")
+    if hit and os.path.isfile(hit):
+        return hit
+    pkg_root = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Packages")
+    if os.path.isdir(pkg_root):
+        try:
+            for entry in os.listdir(pkg_root):
+                if "ffmpeg" not in entry.lower():
+                    continue
+                for r, _, files in os.walk(os.path.join(pkg_root, entry)):
+                    if "ffmpeg.exe" in files:
+                        return os.path.join(r, "ffmpeg.exe")
+        except OSError:
+            pass
+    return None
+
+
+FFMPEG_EXE: Optional[str] = find_ffmpeg()
+
+
+def build_streaming_wav_header(sample_rate: int, channels: int, bits: int) -> bytes:
+    """Infinite live IEEE Float WAV header (format=3, 32-bit or 64-bit float)."""
+    block_align = channels * (bits // 8)
+    byte_rate = sample_rate * block_align
+    return struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        b"RIFF", 0xFFFFFFFF, b"WAVE",
+        b"fmt ", 16, 3, channels, sample_rate, byte_rate, block_align, bits,
+        b"data", 0xFFFFFFFF,
+    )
+
+
 def _build_keepalive_wav() -> bytes:
-    sr = 8000
-    duration_s = 12
+    # 48 kHz stereo matching Web Audio prevents iOS CoreAudio sample-rate mismatch glitches
+    sr = 48000
+    channels = 2
+    duration_s = 2
     frames = sr * duration_s
-    samples = bytearray(frames * 2)
+    samples = bytearray(frames * channels * 2)
     for sec in range(duration_s):
-        idx = sec * sr * 2
+        idx = sec * sr * channels * 2
         samples[idx] = 1
-        samples[idx + 1] = 0
-        samples[idx + 2] = 0xFF
-        samples[idx + 3] = 0xFF
+        samples[idx + 2] = 1
     data_len = len(samples)
     hdr = struct.pack(
         "<4sI4s4sIHHIIHH4sI",
         b"RIFF", 36 + data_len, b"WAVE",
-        b"fmt ", 16, 1, 1, sr, sr * 2, 2, 16,
+        b"fmt ", 16, 1, channels, sr, sr * channels * 2, channels * 2, 16,
         b"data", data_len,
     )
     return hdr + bytes(samples)
 
 
 KEEPALIVE_WAV = _build_keepalive_wav()
+
+
+class HlsAlacProducer:
+    """On-demand shared Apple Lossless (ALAC 24-bit) HLS generator for iOS Safari Native playback."""
+
+    def __init__(self, hub: "AudioBroadcaster") -> None:
+        self.hub = hub
+        self.lock = threading.Lock()
+        self.proc: Optional[subprocess.Popen] = None
+        self.sub_q: Optional[queue.Queue] = None
+        self.hls_dir: str = ""
+        self.last_hit: float = 0.0
+        self._stop_ev = threading.Event()
+        self._watcher_running = False
+
+    def ensure_running(self) -> bool:
+        if not FFMPEG_EXE:
+            return False
+        with self.lock:
+            self.last_hit = time.monotonic()
+            if self.proc and self.proc.poll() is None and self.hls_dir and os.path.isdir(self.hls_dir):
+                return True
+            self._stop_locked()
+            self._stop_ev.clear()
+            self.hls_dir = tempfile.mkdtemp(prefix="resonix_hls_")
+            sr = int(self.hub.sample_rate or 48000)
+            cmd = [
+                FFMPEG_EXE, "-hide_banner", "-loglevel", "error", "-fflags", "+nobuffer",
+                "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "pipe:0",
+                "-c:a", "alac", "-sample_fmt", "s32p",
+                "-f", "hls", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
+                "-hls_time", "0.5", "-hls_list_size", "5",
+                "-hls_flags", "delete_segments+independent_segments+omit_endlist",
+                "live.m3u8",
+            ]
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    cwd=self.hls_dir,
+                    bufsize=0,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except OSError:
+                shutil.rmtree(self.hls_dir, ignore_errors=True)
+                self.hls_dir = ""
+                return False
+            self.proc = proc
+            sub_q = self.hub.add_pcm_sub()
+            self.sub_q = sub_q
+
+            def _feed() -> None:
+                try:
+                    stdin = proc.stdin
+                    while not self._stop_ev.is_set() and proc.poll() is None:
+                        try:
+                            item = sub_q.get(timeout=0.4)
+                        except queue.Empty:
+                            continue
+                        if item is None:
+                            break
+                        if stdin:
+                            stdin.write(item)
+                            stdin.flush()
+                except Exception:
+                    pass
+                finally:
+                    if proc.stdin:
+                        try:
+                            proc.stdin.close()
+                        except Exception:
+                            pass
+
+            threading.Thread(target=_feed, daemon=True).start()
+
+            if not self._watcher_running:
+                self._watcher_running = True
+
+                def _watch() -> None:
+                    while True:
+                        time.sleep(2.0)
+                        with self.lock:
+                            if not self.proc:
+                                self._watcher_running = False
+                                return
+                            if self.hub.stop_event.is_set() or (time.monotonic() - self.last_hit > 15.0):
+                                self._stop_locked()
+                                self._watcher_running = False
+                                return
+
+                threading.Thread(target=_watch, daemon=True).start()
+            return True
+
+    def wait_ready(self, timeout: float = 3.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            with self.lock:
+                d = self.hls_dir
+                p = self.proc
+            if not d or not p or p.poll() is not None:
+                return False
+            m3u8 = os.path.join(d, "live.m3u8")
+            init_mp4 = os.path.join(d, "init.mp4")
+            if os.path.isfile(init_mp4) and os.path.isfile(m3u8):
+                try:
+                    txt = open(m3u8, "r", encoding="utf-8", errors="ignore").read()
+                    if ".m4s" in txt:
+                        return True
+                except OSError:
+                    pass
+            time.sleep(0.05)
+        return False
+
+    def _stop_locked(self) -> None:
+        self._stop_ev.set()
+        if self.sub_q is not None:
+            self.hub.remove_pcm_sub(self.sub_q)
+            self.sub_q = None
+        proc = self.proc
+        self.proc = None
+        if proc and proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2)
+            except Exception:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=1)
+                except Exception:
+                    pass
+        if self.hls_dir:
+            shutil.rmtree(self.hls_dir, ignore_errors=True)
+            self.hls_dir = ""
+
+    def stop(self) -> None:
+        with self.lock:
+            self._stop_locked()
 
 try:
     import numpy as _np
@@ -3315,7 +3714,9 @@ class ClientState:
         self.z: float = pos[1]
         self.y: float = pos[2]
         self.quality: str = "hires"
-        self.buffer_ms: int = 120
+        self.engine: str = "sync"
+        self.ws_audio: bool = True
+        self.buffer_ms: int = 140
         self.max_frames: int = 20
         self.rtt_ms: float = 0.0
         self.drift_ms: float = 0.0
@@ -3323,7 +3724,12 @@ class ClientState:
         self.qlock = threading.Lock()
         self.direct_send = None
 
-    def set_tune(self, buffer_ms: Optional[int], quality: Optional[str]) -> None:
+    def set_tune(self, buffer_ms: Optional[int], quality: Optional[str], engine: Optional[str] = None) -> None:
+        if isinstance(engine, str):
+            eng = engine.lower()
+            if eng in ("native", "sync"):
+                self.engine = eng
+                self.ws_audio = (eng != "native")
         if isinstance(quality, str):
             q = _LEGACY_QUALITY.get(quality.lower(), quality.lower())
             if q in ("low", "std", "cd", "hires"):
@@ -3389,6 +3795,8 @@ class AudioBroadcaster:
         self.capture_exe = capture_exe
         self.lock = threading.Lock()
         self.clients: List[ClientState] = []
+        self.pcm_subs: List[queue.Queue] = []
+        self._ffmpeg_procs: set = set()
         self._next_id = 1
         self.room_mode: str = "stereo"  # "mono" | "stereo" | "surround"
         self.rear_gain: float = 1.15
@@ -3400,8 +3808,34 @@ class AudioBroadcaster:
         self.ready = False
         self._seq = 0
         self._pts_ms = 0.0
+        self._ws_coalesce = bytearray()
+        self._ws_coalesce_n = 0
         self.surround_dsp = SurroundProcessor(48000)
+        self.hls_alac: Optional[HlsAlacProducer] = HlsAlacProducer(self) if FFMPEG_EXE else None
         self._on_status = None
+
+    def add_pcm_sub(self) -> queue.Queue:
+        q: queue.Queue = queue.Queue(maxsize=48)
+        with self.lock:
+            self.pcm_subs.append(q)
+        return q
+
+    def remove_pcm_sub(self, q: queue.Queue) -> None:
+        with self.lock:
+            if q in self.pcm_subs:
+                self.pcm_subs.remove(q)
+
+    def has_pcm_subs(self) -> bool:
+        with self.lock:
+            return bool(self.pcm_subs)
+
+    def register_ffmpeg(self, proc: subprocess.Popen) -> None:
+        with self.lock:
+            self._ffmpeg_procs.add(proc)
+
+    def unregister_ffmpeg(self, proc: subprocess.Popen) -> None:
+        with self.lock:
+            self._ffmpeg_procs.discard(proc)
 
     def set_status_callback(self, cb) -> None:
         self._on_status = cb
@@ -3419,9 +3853,10 @@ class AudioBroadcaster:
 
     def min_client_buffer_ms(self) -> int:
         with self.lock:
-            if not self.clients:
-                return 120
-            return min(c.buffer_ms for c in self.clients)
+            ws_clients = [c for c in self.clients if c.ws_audio]
+            if not ws_clients:
+                return 140
+            return min(c.buffer_ms for c in ws_clients)
 
     def config_frame(self) -> bytes:
         msg = json.dumps({
@@ -3561,56 +3996,62 @@ class AudioBroadcaster:
     def _broadcast_audio(self, raw_f32: bytes, in_channels: int) -> None:
         with self.lock:
             targets = list(self.clients)
+            pcm_subs = list(self.pcm_subs)
             mode = self.room_mode
             rg = self.rear_gain
-        if not targets:
+        if not targets and not pcm_subs:
+            self._ws_coalesce.clear()
+            self._ws_coalesce_n = 0
             return
+
+        ws_audio_targets = [cs for cs in targets if cs.ws_audio]
+        # 1. Immediate 20ms raw stereo float32 fan-out to live HTTP Native streams (FLAC/ALAC/AAC/WAV)
+        if pcm_subs:
+            raw_st_pcm = self._to_stereo_f32(raw_f32, in_channels, mode)
+            for pq in pcm_subs:
+                try:
+                    if pq.full():
+                        try:
+                            pq.get_nowait()
+                        except queue.Empty:
+                            pass
+                    pq.put_nowait(raw_st_pcm)
+                except Exception:
+                    pass
+
+        if not ws_audio_targets:
+            self._ws_coalesce.clear()
+            self._ws_coalesce_n = 0
+            return
+
+        # 2. Independent WS coalescing: 2x20ms=40ms (25 pps) unless any Sync client wants <65ms (20ms / 50 pps)
+        want_blocks = 1 if self.min_client_buffer_ms() < 65 else 2
+        self._ws_coalesce.extend(raw_f32)
+        self._ws_coalesce_n += 1
+        if self._ws_coalesce_n < want_blocks:
+            return
+        ws_raw = bytes(self._ws_coalesce)
+        self._ws_coalesce.clear()
+        self._ws_coalesce_n = 0
+
         self._seq = (self._seq + 1) & 0xFFFFFFFF
         seq = self._seq
-        # Sample-clock accurate PTS eliminates fake +-15ms jitter from OS pipe burst reads!
-        frames_in = max(1, (len(raw_f32) // 4) // max(1, in_channels))
+        # Fixed sample-clock PTS (prevents cumulative drift vs wall clock!)
+        frames_in = max(1, (len(ws_raw) // 4) // max(1, in_channels))
         chunk_ms = (frames_in * 1000.0) / max(8000.0, float(self.sample_rate))
         now_ms = time.monotonic() * 1000.0
-        if self._pts_ms <= 0.0 or abs(now_ms - self._pts_ms) > 80.0:
+        target_pts = self._pts_ms + chunk_ms
+        if self._pts_ms <= 0.0 or abs(now_ms - target_pts) > 80.0:
             self._pts_ms = now_ms
         else:
-            self._pts_ms += chunk_ms + 0.02 * (now_ms - self._pts_ms)
+            self._pts_ms = target_pts + 0.02 * (now_ms - target_pts)
         srv_ms = self._pts_ms
 
         # Mono or Stereo mode: shared stereo stream cached by quality
         if mode != "surround" or len(targets) < 2:
-            if in_channels >= 4 and _np is not None:
-                arr = _np.frombuffer(raw_f32, dtype="<f4")
-                q = arr[:(arr.size // 4) * 4].reshape(-1, 4)
-                st_l = _np.clip(q[:, 0] + 0.65 * q[:, 2], -1.0, 1.0)
-                st_r = _np.clip(q[:, 1] + 0.65 * q[:, 3], -1.0, 1.0)
-                if mode == "mono":
-                    m = 0.5 * (st_l + st_r)
-                    raw_stereo = _np.column_stack((m, m)).astype("<f4").tobytes()
-                else:
-                    raw_stereo = _np.column_stack((st_l, st_r)).astype("<f4").tobytes()
-            elif in_channels >= 4:
-                floats = struct.unpack("<" + "f" * (len(raw_f32) // 4), raw_f32)
-                nf = len(floats) // 4
-                buf = bytearray(nf * 8)
-                for i in range(nf):
-                    lv = max(-1.0, min(1.0, floats[i * 4] + 0.65 * floats[i * 4 + 2]))
-                    rv = max(-1.0, min(1.0, floats[i * 4 + 1] + 0.65 * floats[i * 4 + 3]))
-                    if mode == "mono":
-                        mv = 0.5 * (lv + rv)
-                        lv = rv = mv
-                    struct.pack_into("<ff", buf, i * 8, lv, rv)
-                raw_stereo = bytes(buf)
-            elif mode == "mono" and _np is not None:
-                arr = _np.frombuffer(raw_f32, dtype="<f4")
-                st = arr[:(arr.size // 2) * 2].reshape(-1, 2)
-                m = 0.5 * (st[:, 0] + st[:, 1])
-                raw_stereo = _np.column_stack((m, m)).astype("<f4").tobytes()
-            else:
-                raw_stereo = raw_f32
-
+            raw_stereo = self._to_stereo_f32(ws_raw, in_channels, mode)
             cache: Dict[str, bytes] = {}
-            for cs in targets:
+            for cs in ws_audio_targets:
                 q_key = cs.quality
                 frm = cache.get(q_key)
                 if frm is None:
@@ -3620,23 +4061,19 @@ class AudioBroadcaster:
             return
 
         # True 3D Surround Mode (2+ phones connected):
-        # - Side phones (|z| <= 0.22) on 2ch source get pure discrete L / R (zero hollow comb-filter!)
-        # - Corner / rear / 4ch phones get sharp Quad VBAP (power=3.2, <0.2% bleed) + 12dB distance gain
-        fl, fr, rl, rr = self.surround_dsp.process_to_quad(raw_f32, in_channels, rear_gain=rg)
+        fl, fr, rl, rr = self.surround_dsp.process_to_quad(ws_raw, in_channels, rear_gain=rg)
         raw_l = raw_r = None
         if in_channels == 2 and _np is not None:
-            arr2 = _np.frombuffer(raw_f32, dtype="<f4")
+            arr2 = _np.frombuffer(ws_raw, dtype="<f4")
             st2 = arr2[:(arr2.size // 2) * 2].reshape(-1, 2)
             raw_l, raw_r = st2[:, 0], st2[:, 1]
         elif in_channels == 2:
-            fl2 = struct.unpack("<" + "f" * (len(raw_f32) // 4), raw_f32)
+            fl2 = struct.unpack("<" + "f" * (len(ws_raw) // 4), ws_raw)
             raw_l = list(fl2[0::2])
             raw_r = list(fl2[1::2])
 
-        for cs in targets:
-            # NO pre-limiter dist_gain multiply! Distance (16.5 dB spread) is applied POST-limiter on phone.
+        for cs in ws_audio_targets:
             if in_channels == 2 and abs(cs.z) <= 0.22 and raw_l is not None and raw_r is not None:
-                # Crystal-clear pure L / R blend for 2-device side stereo (zero delay hollowness)
                 wr = ((max(-1.0, min(1.0, cs.x)) + 1.0) * 0.5) ** 3.2
                 wl = ((1.0 - max(-1.0, min(1.0, cs.x))) * 0.5) ** 3.2
                 nm = (wl * wl + wr * wr) ** 0.5 or 1.0
@@ -3654,8 +4091,59 @@ class AudioBroadcaster:
             frm = ws_frame(0x2, encode_spatial_mono(sig, cs.quality, seq, srv_ms))
             cs.push(frm)
 
+    def _to_stereo_f32(self, raw_f32: bytes, in_channels: int, mode: str) -> bytes:
+        if in_channels >= 4 and _np is not None:
+            arr = _np.frombuffer(raw_f32, dtype="<f4")
+            q = arr[:(arr.size // 4) * 4].reshape(-1, 4)
+            st_l = _np.clip(q[:, 0] + 0.65 * q[:, 2], -1.0, 1.0)
+            st_r = _np.clip(q[:, 1] + 0.65 * q[:, 3], -1.0, 1.0)
+            if mode == "mono":
+                m = 0.5 * (st_l + st_r)
+                return _np.column_stack((m, m)).astype("<f4").tobytes()
+            return _np.column_stack((st_l, st_r)).astype("<f4").tobytes()
+        if in_channels >= 4:
+            floats = struct.unpack("<" + "f" * (len(raw_f32) // 4), raw_f32)
+            nf = len(floats) // 4
+            buf = bytearray(nf * 8)
+            for i in range(nf):
+                lv = max(-1.0, min(1.0, floats[i * 4] + 0.65 * floats[i * 4 + 2]))
+                rv = max(-1.0, min(1.0, floats[i * 4 + 1] + 0.65 * floats[i * 4 + 3]))
+                if mode == "mono":
+                    mv = 0.5 * (lv + rv)
+                    lv = rv = mv
+                struct.pack_into("<ff", buf, i * 8, lv, rv)
+            return bytes(buf)
+        if mode == "mono" and _np is not None:
+            arr = _np.frombuffer(raw_f32, dtype="<f4")
+            st = arr[:(arr.size // 2) * 2].reshape(-1, 2)
+            m = 0.5 * (st[:, 0] + st[:, 1])
+            return _np.column_stack((m, m)).astype("<f4").tobytes()
+        return raw_f32
+
     def stop(self) -> None:
         self.stop_event.set()
+        if self.hls_alac:
+            self.hls_alac.stop()
+        with self.lock:
+            ff_list = list(self._ffmpeg_procs)
+            self._ffmpeg_procs.clear()
+            subs = list(self.pcm_subs)
+            self.pcm_subs.clear()
+        for fp in ff_list:
+            if fp.poll() is None:
+                try:
+                    fp.terminate()
+                    fp.wait(timeout=1.5)
+                except Exception:
+                    try:
+                        fp.kill()
+                    except Exception:
+                        pass
+        for pq in subs:
+            try:
+                pq.put_nowait(None)
+            except Exception:
+                pass
         proc = self.proc
         if proc and proc.poll() is None:
             try:
@@ -3707,22 +4195,15 @@ class AudioBroadcaster:
                     break
 
                 pending = bytearray()
-                coalesce = bytearray()
-                coalesce_n = 0
                 while not self.stop_event.is_set():
                     data = stdout.read(chunk_bytes - len(pending))
                     if not data:
                         break
                     pending.extend(data)
                     if len(pending) >= chunk_bytes:
-                        coalesce.extend(pending[:chunk_bytes])
+                        raw = bytes(pending[:chunk_bytes])
                         del pending[:chunk_bytes]
-                        coalesce_n += 1
-                        want_blocks = 1 if self.min_client_buffer_ms() < 65 else 2
-                        if coalesce_n >= want_blocks:
-                            self._broadcast_audio(bytes(coalesce), in_ch)
-                            coalesce.clear()
-                            coalesce_n = 0
+                        self._broadcast_audio(raw, in_ch)
 
                 rc = proc.wait()
                 if self.stop_event.is_set():
@@ -3732,6 +4213,133 @@ class AudioBroadcaster:
                 if self.stop_event.is_set():
                     break
                 time.sleep(1.0)
+
+
+def serve_live_http_stream(conn: socket.socket, hub: AudioBroadcaster, method: str, kind: str) -> None:
+    mime_map = {
+        "flac24": "audio/flac",
+        "flac16": "audio/flac",
+        "aac320": "audio/aac",
+        "aac192": "audio/aac",
+        "wav32": "audio/wav",
+        "wav64": "audio/wav",
+    }
+    ctype = mime_map.get(kind, "application/octet-stream")
+    need_ff = kind in ("flac24", "flac16", "aac320", "aac192")
+    if need_ff and not FFMPEG_EXE:
+        conn.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        return
+    hdr = (
+        f"HTTP/1.1 200 OK\r\nContent-Type: {ctype}\r\nCache-Control: no-store\r\n"
+        "Accept-Ranges: none\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+    ).encode("ascii")
+    if method == "HEAD":
+        conn.sendall(hdr)
+        return
+    try:
+        conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 262144)
+    except OSError:
+        pass
+    conn.settimeout(None)
+    conn.sendall(hdr)
+
+    q = hub.add_pcm_sub()
+    if kind in ("wav32", "wav64"):
+        bits = 64 if kind == "wav64" else 32
+        try:
+            conn.sendall(build_streaming_wav_header(int(hub.sample_rate or 48000), 2, bits))
+            while not hub.stop_event.is_set():
+                try:
+                    raw = q.get(timeout=0.5)
+                except queue.Empty:
+                    continue
+                if raw is None:
+                    break
+                if bits == 64:
+                    if _np is not None:
+                        out = _np.frombuffer(raw, dtype="<f4").astype("<f8").tobytes()
+                    else:
+                        vals = struct.unpack("<" + "f" * (len(raw) // 4), raw)
+                        out = struct.pack("<" + "d" * len(vals), *vals)
+                else:
+                    out = raw
+                conn.sendall(out)
+        except OSError:
+            pass
+        finally:
+            hub.remove_pcm_sub(q)
+        return
+
+    enc_map = {
+        "flac24": ["-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24", "-compression_level", "0", "-frame_size", "1152", "-f", "flac", "pipe:1"],
+        "flac16": ["-c:a", "flac", "-sample_fmt", "s16", "-compression_level", "0", "-frame_size", "1152", "-f", "flac", "pipe:1"],
+        "aac320": ["-c:a", "aac", "-b:a", "320k", "-f", "adts", "pipe:1"],
+        "aac192": ["-c:a", "aac", "-b:a", "192k", "-f", "adts", "pipe:1"],
+    }
+    sr = int(hub.sample_rate or 48000)
+    cmd = [
+        str(FFMPEG_EXE), "-hide_banner", "-loglevel", "error",
+        "-fflags", "+nobuffer+flush_packets", "-flush_packets", "1",
+        "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "pipe:0",
+    ] + enc_map[kind]
+    ff = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        bufsize=0,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    hub.register_ffmpeg(ff)
+    stop_feed = threading.Event()
+
+    def _feed() -> None:
+        try:
+            stdin = ff.stdin
+            while not stop_feed.is_set() and not hub.stop_event.is_set() and ff.poll() is None:
+                try:
+                    item = q.get(timeout=0.4)
+                except queue.Empty:
+                    continue
+                if item is None:
+                    break
+                if stdin:
+                    stdin.write(item)
+                    stdin.flush()
+        except Exception:
+            pass
+        finally:
+            if ff.stdin:
+                try:
+                    ff.stdin.close()
+                except Exception:
+                    pass
+
+    threading.Thread(target=_feed, daemon=True).start()
+    try:
+        stdout = ff.stdout
+        while stdout and not hub.stop_event.is_set():
+            chunk = stdout.read(4096)
+            if not chunk:
+                break
+            conn.sendall(chunk)
+    except OSError:
+        pass
+    finally:
+        stop_feed.set()
+        hub.remove_pcm_sub(q)
+        try:
+            if ff.poll() is None:
+                ff.terminate()
+                ff.wait(timeout=1.5)
+        except Exception:
+            try:
+                ff.kill()
+                ff.wait(timeout=1.0)
+            except Exception:
+                pass
+        hub.unregister_ffmpeg(ff)
 
 
 def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
@@ -3753,6 +4361,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
         req_parts = lines[0].split(" ")
         if len(req_parts) < 2:
             return
+        method = req_parts[0].upper()
         path = req_parts[1].split("?", 1)[0]
 
         headers: Dict[str, str] = {}
@@ -3765,6 +4374,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             body = json.dumps({
                 "ok": True,
                 "version": BUILD_TAG,
+                "ffmpeg": bool(FFMPEG_EXE),
                 "device": hub.device_name,
                 "sampleRate": hub.sample_rate,
                 "channels": hub.capture_channels,
@@ -3773,7 +4383,76 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             }).encode("utf-8")
             conn.sendall(
                 b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n"
-                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii") + body
+                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + (b"" if method == "HEAD" else body)
+            )
+            return
+
+        stream_routes = {
+            "/stream.flac": "flac24",
+            "/stream16.flac": "flac16",
+            "/stream.aac": "aac320",
+            "/stream_low.aac": "aac192",
+            "/stream.wav": "wav32",
+            "/stream64.wav": "wav64",
+        }
+        if path in stream_routes:
+            serve_live_http_stream(conn, hub, method, stream_routes[path])
+            return
+
+        if path.startswith("/hls/alac/"):
+            fname = path[len("/hls/alac/"):]
+            if not hub.hls_alac or not re.fullmatch(r"(live\.m3u8|init\.mp4|live\d+\.m4s)", fname):
+                conn.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
+            if not hub.hls_alac.ensure_running():
+                conn.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
+            if fname == "live.m3u8":
+                hub.hls_alac.wait_ready(timeout=3.0)
+            fpath = os.path.join(hub.hls_alac.hls_dir, fname) if hub.hls_alac.hls_dir else ""
+            if not fpath or not os.path.isfile(fpath):
+                conn.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
+            try:
+                with open(fpath, "rb") as f:
+                    data = f.read()
+            except OSError:
+                conn.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
+            ctype = (
+                "application/vnd.apple.mpegurl" if fname.endswith(".m3u8")
+                else ("video/mp4" if fname.endswith(".mp4") else "audio/mp4")
+            )
+            total = len(data)
+            rng = headers.get("range", "")
+            m_rng = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m_rng and total > 0:
+                s_str, e_str = m_rng.groups()
+                start = int(s_str) if s_str else max(0, total - int(e_str or "0"))
+                end = int(e_str) if (s_str and e_str) else total - 1
+                end = min(end, total - 1)
+                if start >= total or start > end:
+                    conn.sendall(
+                        f"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{total}\r\nConnection: close\r\n\r\n".encode("ascii")
+                    )
+                    return
+                slice_data = data[start:end + 1]
+                conn.sendall(
+                    (
+                        f"HTTP/1.1 206 Partial Content\r\nContent-Type: {ctype}\r\n"
+                        "Accept-Ranges: bytes\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\n"
+                        f"Content-Range: bytes {start}-{end}/{total}\r\n"
+                        f"Content-Length: {len(slice_data)}\r\nConnection: close\r\n\r\n"
+                    ).encode("ascii") + (b"" if method == "HEAD" else slice_data)
+                )
+                return
+            conn.sendall(
+                (
+                    f"HTTP/1.1 200 OK\r\nContent-Type: {ctype}\r\n"
+                    "Accept-Ranges: bytes\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\n"
+                    f"Content-Length: {total}\r\nConnection: close\r\n\r\n"
+                ).encode("ascii") + (b"" if method == "HEAD" else data)
             )
             return
 
@@ -3892,7 +4571,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                                 cs.rtt_ms = float(msg.get("rttMs", 0.0))
                                 cs.drift_ms = float(msg.get("driftMs", 0.0))
                             elif t == "tune":
-                                cs.set_tune(msg.get("bufferMs"), msg.get("quality"))
+                                cs.set_tune(msg.get("bufferMs"), msg.get("quality"), msg.get("engine"))
                             elif t == "set_mode":
                                 ok, reason = hub.set_room_mode(str(msg.get("mode", "")))
                                 if not ok:
@@ -3926,10 +4605,11 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             return
 
         if path == "/" or path == "/index.html":
-            body = PLAYER_HTML.encode("utf-8")
+            body = PLAYER_HTML.replace("__HAS_FFMPEG__", "true" if FFMPEG_EXE else "false").encode("utf-8")
             conn.sendall(
                 b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"
-                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii") + body
+                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
+                + (b"" if method == "HEAD" else body)
             )
             return
 
