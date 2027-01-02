@@ -21,7 +21,7 @@ import zlib
 from typing import Dict, List, Optional, Tuple
 
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-BUILD_TAG = "v2.6"
+BUILD_TAG = "v2.7"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -564,7 +564,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     position:fixed;top:0;right:0;bottom:0;left:0;inset:0;
     width:100%;height:100%;
     pointer-events:none;z-index:0;
-    -webkit-filter:blur(3.5px);filter:blur(3.5px);
+    transform:translateZ(0);
     opacity:var(--bg-ring-op);
     transition:opacity .3s ease;
   }
@@ -622,6 +622,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .hero-stage{
     display:flex;align-items:center;justify-content:center;gap:12px;
     margin:2px auto 12px;
+    contain:layout style;
   }
   .dial-wrap{
     position:relative;
@@ -639,13 +640,15 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     border:none;background:transparent;padding:0;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
     -webkit-user-select:none;user-select:none;
-    filter:drop-shadow(0 6px 14px rgba(0,0,0,0.48));
-    transition:transform .14s ease,filter .24s ease;
+    transition:transform .14s ease;
+  }
+  .wood-btn::before{
+    content:"";position:absolute;inset:-14%;border-radius:50%;
+    background:radial-gradient(circle,rgba(216,146,82,0.34) 0%,rgba(216,146,82,0) 68%);
+    opacity:0;pointer-events:none;transition:opacity .22s ease;z-index:-1;
   }
   .wood-btn:active{transform:scale(0.94)}
-  .wood-btn.active{
-    filter:drop-shadow(0 6px 16px rgba(0,0,0,0.52)) drop-shadow(0 0 18px rgba(216,146,82,0.48));
-  }
+  .wood-btn.active::before{opacity:1}
   .wood-btn img{width:100%;height:auto;display:block;pointer-events:none}
 
   .vol-col{display:flex;flex-direction:column;align-items:center;gap:7px;width:44px;flex-shrink:0}
@@ -693,6 +696,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     position:relative;
     background:var(--chip);border:1px solid var(--line);border-radius:14px;
     padding:11px 12px 10px;margin-bottom:10px;overflow:visible;
+    contain:layout style;
   }
   .ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;font-size:11px;gap:8px}
   .ctrl-label{letter-spacing:.10em;text-transform:uppercase;color:var(--muted)}
@@ -745,7 +749,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     position:absolute;top:3px;bottom:3px;left:3px;
     width:calc((100% - 6px) / var(--seg-count,4));border-radius:9px;
     background:var(--glass-bg);border:1px solid var(--glass-edge);
-    -webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);
     box-shadow:0 3px 10px rgba(0,0,0,0.32),inset 0 1px 0 rgba(255,255,255,0.44),inset 0 -1px 0 rgba(0,0,0,0.18);
     transform-origin:center center;
     transform:translate3d(var(--tx,0px),var(--ty,0px),0) scale(var(--scx,1),var(--scy,1)) scaleX(var(--sx,1));
@@ -760,8 +763,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .glass-thumb.dragging{transition:background .16s ease,box-shadow .16s ease,border-color .16s ease}
   .glass-thumb.popped{
     background:var(--glass-pop-bg);
-    -webkit-backdrop-filter:blur(18px) saturate(1.9) brightness(1.16);
-    backdrop-filter:blur(18px) saturate(1.9) brightness(1.16);
+    -webkit-backdrop-filter:blur(10px) saturate(1.6);
+    backdrop-filter:blur(10px) saturate(1.6);
     border-color:rgba(255,255,255,0.74);
     box-shadow:0 12px 28px rgba(0,0,0,0.48),inset 0 1.5px 1px rgba(255,255,255,0.88),inset 0 -2px 6px rgba(255,255,255,0.20),0 0 16px rgba(236,238,241,0.22);
     z-index:6;
@@ -974,6 +977,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .foot{
     border-top:1px solid var(--line);padding-top:9px;margin-top:2px;
     display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);
+    contain:layout style;
   }
   .foot-row{display:flex;justify-content:space-between;gap:12px}
   .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:236px}
@@ -1004,7 +1008,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
     <section class="hero-stage" aria-label="Spektrum dan tombol daya">
       <div class="dial-wrap">
-        <canvas id="spec" width="504" height="504"></canvas>
+        <canvas id="spec" width="320" height="320"></canvas>
         <button id="playBtn" class="wood-btn" aria-label="Play / Stop">
           <img id="mainLogo" src="/logo.png" alt="Resonix" draggable="false">
         </button>
@@ -1026,9 +1030,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     <div class="ctrl-box sans">
       <div class="ctrl-top">
         <span class="ctrl-label">Stabilitas / Buffer</span>
-        <span class="ctrl-read"><span id="delayMs">80</span> ms<span id="delayTier" class="acc">&middot; Cepat</span><span id="liveBuf" class="live-buf"></span></span>
+        <span class="ctrl-read"><span id="delayMs">120</span> ms<span id="delayTier" class="acc">&middot; Seimbang</span><span id="liveBuf" class="live-buf"></span></span>
       </div>
-      <input id="delaySlider" class="hifi" type="range" min="20" max="240" step="5" value="80">
+      <input id="delaySlider" class="hifi" type="range" min="20" max="240" step="5" value="120">
       <div class="scale">
         <span>Super Ultra</span>
         <span>Seimbang</span>
@@ -1038,14 +1042,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div class="glass-block">
         <div class="glass-head">
           <span class="glass-title">Kualitas</span>
-          <span id="qSpec" class="glass-spec">48.0 kHz &middot; 16-bit &middot; 1.54 Mbps</span>
+          <span id="qSpec" class="glass-spec">48.0 kHz &middot; 32-bit float &middot; 3.07 Mbps</span>
         </div>
         <div id="qSeg" class="glass-seg cols-4" style="--seg-count:4" role="radiogroup" aria-label="Kualitas audio">
           <div class="glass-thumb"></div>
           <span class="glass-opt" data-q="low">Low</span>
           <span class="glass-opt" data-q="std">Std</span>
-          <span class="glass-opt on" data-q="cd">CD</span>
-          <span class="glass-opt" data-q="hires">Hi-Res</span>
+          <span class="glass-opt" data-q="cd">CD</span>
+          <span class="glass-opt on" data-q="hires">Hi-Res</span>
         </div>
       </div>
 
@@ -1102,9 +1106,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
     <footer class="foot sans">
       <div class="foot-row"><span>Sumber</span><span id="devName">Menunggu koneksi</span></div>
-      <div class="foot-row"><span>Format</span><span id="fmtInfo">CD &middot; 48.0 kHz &middot; 16-bit &middot; 1.54 Mbps</span></div>
+      <div class="foot-row"><span>Format</span><span id="fmtInfo">Hi-Res &middot; 48.0 kHz &middot; 32-bit float &middot; 3.07 Mbps</span></div>
       <div class="foot-row"><span>Perangkat</span><span id="listenerCnt">-</span></div>
-      <div class="foot-row"><span>Versi</span><span>Resonix v2.6</span></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v2.7</span></div>
     </footer>
   </section>
 
@@ -1227,10 +1231,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const MODE_OPTS = ['mono', 'stereo', 'surround'];
   const LEGACY_Q = { sd: 'std', hd: 'hires' };
   const QUALITY_INFO = {
-    low:   { name: 'Low',    div: 3, bits: '16-bit',       nom: '512 kbps' },
-    std:   { name: 'Std',    div: 2, bits: '16-bit',       nom: '768 kbps' },
-    cd:    { name: 'CD',     div: 1, bits: '16-bit',       nom: '1.54 Mbps' },
-    hires: { name: 'Hi-Res', div: 1, bits: '32-bit float', nom: '3.07 Mbps' },
+    low:   { name: 'Low',    div: 3, bits: '16-bit',       bitNum: 16 },
+    std:   { name: 'Std',    div: 2, bits: '16-bit',       bitNum: 16 },
+    cd:    { name: 'CD',     div: 1, bits: '16-bit',       bitNum: 16 },
+    hires: { name: 'Hi-Res', div: 1, bits: '32-bit float', bitNum: 32 },
   };
 
   function delayTierName(ms) {
@@ -1305,14 +1309,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let muted = false;
   let volumePct = 100;
   let lastVolume = 100;
-  let quality = 'cd';
+  let quality = 'hires';
   let roomMode = 'stereo';
   let myClientId = 0;
   let roomDevices = [];
   let roomRearGain = 1.15;
   let roomSourceChannels = 2;
   let selectedDevId = 0;
-  let bufferMs = Number(delaySlider.value) || 80;
+  let bufferMs = Number(delaySlider.value) || 120;
   let targetDelay = bufferMs / 1000;
   let eqGains = new Array(EQ_BANDS.length).fill(0);
   let activePreset = 'Flat';
@@ -1330,6 +1334,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let rxBytesWin = 0;
   let rxWinStart = 0;
   let rxRateText = '';
+  let lastLiveBufTxt = '';
   let activeView = 'home';
 
   // NTP-style clock sync state (minimum-RTT filter)
@@ -1343,11 +1348,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let cleanStreak = 0;
   let chimePulseUntil = {};
 
-  // Web Audio graph (Mastering Loudness Chain + Post-Limiter 3D Distance Gain)
+  // Web Audio graph (Android-Safe Mastering Loudness + Dynamic Bypass + Post-Limiter 3D Distance)
   let audioCtx = null;
   let inputBus = null;
   let subGuard = null;
-  let preComp = null;
   let spatialShelf = null;
   let airLpf = null;
   let eqNodes = [];
@@ -1359,17 +1363,22 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let freqData = null;
   let dialGrad = null;
   let lastDialDraw = 0;
-  let pendingChunks = [];
-  let pendingFrames = 0;
-  let pendingRate = 48000;
-  let pendingCh = 2;
-  let pendingSrvMs = 0;
+  let lastRoomDraw = 0;
+  let eqActiveInGraph = null;
+  let surrActiveInGraph = null;
 
   let nextTime = 0;
   let activeSources = [];
 
   const BARS = 64;
   const smoothBars = new Float32Array(BARS);
+  const BAR_COS = new Float32Array(BARS);
+  const BAR_SIN = new Float32Array(BARS);
+  for (let i = 0; i < BARS; i++) {
+    const a = (i / BARS) * Math.PI * 2 - Math.PI / 2;
+    BAR_COS[i] = Math.cos(a);
+    BAR_SIN[i] = Math.sin(a);
+  }
 
   function getCssVar(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
   function nowPerf() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
@@ -1386,9 +1395,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       if (qGlassCtrl) qGlassCtrl.sync(true);
       if (mGlassCtrl) mGlassCtrl.sync(true);
       renderVolumeUI();
+      cancelAnimationFrame(roomRafId);
+      if (running && !document.hidden) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
     } else if (v === 'surround') {
-      startRoomLoop();
+      cancelAnimationFrame(rafId);
+      if (!document.hidden) startRoomLoop();
     } else {
+      cancelAnimationFrame(rafId);
       cancelAnimationFrame(roomRafId);
     }
     syncAllEqUI();
@@ -1403,21 +1416,22 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     showView(h);
   });
 
-  // ---- Blurred Tree Growth-Ring Background ----
+  // ---- Soft Low-Res Tree Growth-Ring Background (zero CSS blur cost!) ----
   function drawWoodRings() {
     if (!woodBg) return;
     const vw = Math.max(320, window.innerWidth || 360);
     const vh = Math.max(480, window.innerHeight || 640);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const cw = Math.round(vw * dpr), ch = Math.round(vh * dpr);
+    const scale = 0.35;
+    const cw = Math.max(120, Math.round(vw * scale));
+    const ch = Math.max(180, Math.round(vh * scale));
     if (woodBg.width !== cw || woodBg.height !== ch) { woodBg.width = cw; woodBg.height = ch; }
     const g = woodBg.getContext('2d');
     if (!g) return;
-    g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, vw, vh);
+    g.save(); g.setTransform(scale, 0, 0, scale, 0, 0); g.clearRect(0, 0, vw, vh);
     const dark = getCssVar('--ring-dark') || '#0d0805';
     const light = getCssVar('--ring-light') || '#875a38';
     function whorl(cx, cy, maxR, count, seed, alphaScale) {
-      g.strokeStyle = light; g.lineWidth = 0.8;
+      g.strokeStyle = light; g.lineWidth = 1.1;
       for (let k = 0; k < 28; k++) {
         const ang = (k / 28) * Math.PI * 2 + seed * 0.3;
         g.globalAlpha = alphaScale * (0.06 + 0.04 * Math.sin(k * 1.9 + seed));
@@ -1428,8 +1442,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       for (let i = 0; i < count && rad < maxR; i++) {
         rad += 10 + 7.5 * (0.5 + 0.5 * Math.sin(i * 0.72 + seed)) + i * 0.36;
         g.beginPath();
-        for (let s = 0; s <= 120; s++) {
-          const th = (s / 120) * Math.PI * 2;
+        for (let s = 0; s <= 64; s++) {
+          const th = (s / 64) * Math.PI * 2;
           const warp = 1 + 0.055 * Math.sin(2 * th + seed + i * 0.03) + 0.034 * Math.cos(3 * th - seed * 0.7 + i * 0.04) + 0.018 * Math.sin(5 * th + i * 0.06) + 0.01 * Math.cos(7 * th - i * 0.05);
           const rr = rad * warp;
           const x = cx + Math.cos(th) * rr * 1.06, y = cy + Math.sin(th) * rr * 0.96;
@@ -1438,7 +1452,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         g.closePath();
         const isDark = (i % 2 === 0);
         g.strokeStyle = isDark ? dark : light;
-        g.lineWidth = isDark ? (2.2 + (i % 3) * 0.65) : (1.1 + (i % 2) * 0.55);
+        g.lineWidth = (isDark ? (2.2 + (i % 3) * 0.65) : (1.1 + (i % 2) * 0.55)) * 1.35;
         g.globalAlpha = alphaScale * (isDark ? 0.64 : 0.36); g.stroke();
       }
       g.fillStyle = dark; g.globalAlpha = alphaScale * 0.45;
@@ -1467,9 +1481,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function updateFormatLabel() {
-    const info = QUALITY_INFO[quality] || QUALITY_INFO.cd;
-    const effKhz = (sampleRate / info.div / 1000).toFixed(1);
-    const rateStr = (running && rxRateText) ? rxRateText : info.nom;
+    const info = QUALITY_INFO[quality] || QUALITY_INFO.hires;
+    const effRate = sampleRate / info.div;
+    const effKhz = (effRate / 1000).toFixed(1);
+    const chCount = (roomMode === 'surround' && roomDevices.length >= 2) ? 1 : 2;
+    const nomBps = effRate * chCount * info.bitNum;
+    const nomStr = nomBps >= 1000000 ? (nomBps / 1000000).toFixed(2) + ' Mbps' : Math.round(nomBps / 1000) + ' kbps';
+    const rateStr = (running && rxRateText) ? rxRateText : nomStr;
     const spec = effKhz + ' kHz · ' + info.bits + ' · ' + rateStr;
     qSpec.textContent = spec;
     fmtInfo.textContent = info.name + ' · ' + spec + (roomMode === 'surround' ? ' · Quad' : '');
@@ -1487,7 +1505,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     bufferMs = v; targetDelay = v / 1000;
     delayMsEl.textContent = String(v);
     delayTierEl.textContent = ' · ' + delayTierName(v);
-    try { localStorage.setItem('resonix_delay', String(v)); } catch (_) {}
+    try { localStorage.setItem('resonix_delay_v27', String(v)); } catch (_) {}
     if (audioCtx && running && roomMode !== 'surround') {
       const now = audioCtx.currentTime;
       const maxEnd = now + targetDelay + 0.04;
@@ -1505,7 +1523,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function makeSoftClipCurve(drive, ceiling) {
-    const n = 2048;
+    const n = 512;
     const curve = new Float32Array(n);
     const norm = Math.tanh(drive);
     for (let i = 0; i < n; i++) {
@@ -1526,27 +1544,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function applyLimiterForQuality() {
     if (!limiter || !audioCtx) return;
     const t = audioCtx.currentTime;
-    if (quality === 'hires') {
-      if (preComp) {
-        preComp.threshold.setTargetAtTime(-22, t, 0.02);
-        preComp.knee.setTargetAtTime(14, t, 0.02);
-        preComp.ratio.setTargetAtTime(2.8, t, 0.02);
-      }
-      limiter.threshold.setTargetAtTime(-0.8, t, 0.02);
-      limiter.knee.setTargetAtTime(3, t, 0.02);
-      limiter.ratio.setTargetAtTime(20, t, 0.02);
-      if (softClip) softClip.curve = makeSoftClipCurve(1.35, 0.97);
-    } else {
-      if (preComp) {
-        preComp.threshold.setTargetAtTime(-26, t, 0.02);
-        preComp.knee.setTargetAtTime(14, t, 0.02);
-        preComp.ratio.setTargetAtTime(3.8, t, 0.02);
-      }
-      limiter.threshold.setTargetAtTime(-0.8, t, 0.02);
-      limiter.knee.setTargetAtTime(3, t, 0.02);
-      limiter.ratio.setTargetAtTime(20, t, 0.02);
-      if (softClip) softClip.curve = makeSoftClipCurve(1.65, 0.97);
-    }
+    limiter.threshold.setTargetAtTime(quality === 'hires' ? -1.0 : -1.2, t, 0.02);
+    limiter.knee.setTargetAtTime(5, t, 0.02);
+    limiter.ratio.setTargetAtTime(18, t, 0.02);
+    if (softClip) softClip.curve = makeSoftClipCurve(quality === 'hires' ? 1.35 : 1.55, 0.97);
   }
 
   let qGlassCtrl = null;
@@ -1554,13 +1555,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function applyQuality(q) {
     q = LEGACY_Q[q] || q;
-    if (!QUALITY_INFO[q]) q = 'cd';
+    if (!QUALITY_INFO[q]) q = 'hires';
     quality = q;
     document.querySelectorAll('[data-q]').forEach(el => el.classList.toggle('on', el.dataset.q === q));
     if (qGlassCtrl) qGlassCtrl.sync();
     applyLimiterForQuality();
     updateFormatLabel();
-    try { localStorage.setItem('resonix_quality', q); } catch (_) {}
+    try { localStorage.setItem('resonix_quality_v27', q); } catch (_) {}
     sendTune();
   }
 
@@ -1580,23 +1581,50 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     return clamp(0.68 * Math.pow(1.0 - t, 1.45), 0.15, 0.68);
   }
 
+  function rewireAudioGraph() {
+    if (!audioCtx || !subGuard || !gainNode || !spatialGain || !analyser) return;
+    const needEq = eqGains.some(v => Math.abs(v) > 0.05);
+    const needSurr = (roomMode === 'surround');
+    if (needEq === eqActiveInGraph && needSurr === surrActiveInGraph) return;
+    eqActiveInGraph = needEq;
+    surrActiveInGraph = needSurr;
+    try { subGuard.disconnect(); } catch (_) {}
+    if (eqNodes.length) { try { eqNodes[eqNodes.length - 1].disconnect(); } catch (_) {} }
+    try { spatialGain.disconnect(); } catch (_) {}
+    if (airLpf) { try { airLpf.disconnect(); } catch (_) {} }
+    if (spatialShelf) { try { spatialShelf.disconnect(); } catch (_) {} }
+    if (needEq && eqNodes.length) {
+      subGuard.connect(eqNodes[0]);
+      eqNodes[eqNodes.length - 1].connect(gainNode);
+    } else {
+      subGuard.connect(gainNode);
+    }
+    if (needSurr && airLpf && spatialShelf) {
+      spatialGain.connect(airLpf);
+      airLpf.connect(spatialShelf);
+      spatialShelf.connect(analyser);
+    } else {
+      spatialGain.connect(analyser);
+    }
+  }
+
   function updateSpatialShelf() {
     if (!audioCtx) return;
+    rewireAudioGraph();
     const t = audioCtx.currentTime;
     const me = roomDevices.find(d => d.id === myClientId);
     let gainDb = 0;
     let lpfHz = 20000;
-    let subHz = 72;
+    let subHz = 68;
     let sGain = 1.0;
     if (roomMode === 'surround' && me) {
       const dist = Math.hypot(me.x || 0, me.z || 0);
       sGain = distGainFactor(me.x, me.z);
-      // Natural air absorption: close speaker = bright & intimate, far corner = warmer & deeper
       lpfHz = clamp(19500 - dist * 10800, 4800, 19500);
       const rearCue = me.z < -0.15 ? (-3.5 * Math.min(1, -me.z)) : 0;
       const elevCue = (me.y - 0.5) * 6.5;
       gainDb = clamp(rearCue + elevCue, -5.5, 4.0);
-      subHz = 92; // trims phone-killing sub-bass excursion so tiny speakers play WAY louder without crackling
+      subHz = 92;
     }
     if (spatialGain) spatialGain.gain.setTargetAtTime(sGain, t, 0.025);
     if (spatialShelf) spatialShelf.gain.setTargetAtTime(gainDb, t, 0.04);
@@ -1932,6 +1960,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     eqGains[idx] = v;
     if (isCustomEdit) { activePreset = 'Custom'; renderPresetButtons(); }
     if (eqNodes[idx] && audioCtx) eqNodes[idx].gain.setTargetAtTime(v, audioCtx.currentTime, 0.012);
+    rewireAudioGraph();
     syncAllEqUI();
     try {
       localStorage.setItem('resonix_eq8', JSON.stringify(eqGains));
@@ -1946,6 +1975,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       eqGains[i] = clamp(Math.round(Number(vals[i]) * 2) / 2, -12, 12);
       if (eqNodes[i] && audioCtx) eqNodes[i].gain.setTargetAtTime(eqGains[i], audioCtx.currentTime, 0.015);
     }
+    rewireAudioGraph();
     syncAllEqUI();
     renderPresetButtons();
     try {
@@ -2005,6 +2035,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function buildEqUI() {
+    let activeEqDrag = null;
+    window.addEventListener('mousemove', e => {
+      if (!activeEqDrag || activeEqDrag.input !== 'mouse') return;
+      if (!activeEqDrag.armed) {
+        if (Math.abs(e.clientX - activeEqDrag.startX) > 7 || Math.abs(e.clientY - activeEqDrag.startY) > 7) activeEqDrag.disarm();
+        return;
+      }
+      activeEqDrag.applyDrag(e.clientY);
+    });
+    window.addEventListener('mouseup', () => { if (activeEqDrag && activeEqDrag.input === 'mouse') activeEqDrag.disarm(); });
+    window.addEventListener('blur', () => { if (activeEqDrag) activeEqDrag.disarm(); });
+
     eqInstances.forEach(inst => {
       EQ_BANDS.forEach((band, idx) => {
         const col = document.createElement('div'); col.className = 'eq-band';
@@ -2021,36 +2063,36 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         inst.inner.appendChild(col);
         inst.bands.push(col); inst.tracks.push(track); inst.dbs.push(db); inst.fills.push(fill); inst.knobs.push(knob);
 
-        let holdTimer = null, armed = false, input = null, startX = 0, startY = 0, startVal = 0;
-        function disarm() { clearTimeout(holdTimer); holdTimer = null; armed = false; input = null; track.classList.remove('armed'); col.classList.remove('armed'); }
-        function armNow() { armed = true; track.classList.add('armed'); col.classList.add('armed'); vibe(12); }
-        function applyDrag(y) { applyEqBand(idx, startVal + (-(y - startY) / Math.max(60, (track.clientHeight || inst.trackH) - 24)) * 24, true); }
+        let holdTimer = null;
+        const st = { input: null, armed: false, startX: 0, startY: 0, startVal: 0, disarm: null, applyDrag: null };
+        st.disarm = () => {
+          clearTimeout(holdTimer); holdTimer = null; st.armed = false; st.input = null;
+          track.classList.remove('armed'); col.classList.remove('armed');
+          if (activeEqDrag === st) activeEqDrag = null;
+        };
+        st.applyDrag = (y) => applyEqBand(idx, st.startVal + (-(y - st.startY) / Math.max(60, (track.clientHeight || inst.trackH) - 24)) * 24, true);
+        function armNow() { st.armed = true; track.classList.add('armed'); col.classList.add('armed'); vibe(12); }
         track.addEventListener('contextmenu', e => e.preventDefault());
         track.addEventListener('touchstart', e => {
-          if (e.touches.length !== 1 || input) return;
-          const t = e.touches[0]; input = 'touch'; armed = false; startX = t.clientX; startY = t.clientY; startVal = eqGains[idx];
+          if (e.touches.length !== 1 || st.input) return;
+          const t = e.touches[0]; st.input = 'touch'; st.armed = false; st.startX = t.clientX; st.startY = t.clientY; st.startVal = eqGains[idx];
+          activeEqDrag = st;
           clearTimeout(holdTimer); holdTimer = setTimeout(armNow, 190);
         }, { passive: true });
         track.addEventListener('touchmove', e => {
-          if (input !== 'touch' || e.touches.length !== 1) return;
+          if (st.input !== 'touch' || e.touches.length !== 1) return;
           const t = e.touches[0];
-          if (!armed) { if (Math.abs(t.clientX - startX) > 7 || Math.abs(t.clientY - startY) > 7) disarm(); return; }
-          e.preventDefault(); applyDrag(t.clientY);
+          if (!st.armed) { if (Math.abs(t.clientX - st.startX) > 7 || Math.abs(t.clientY - st.startY) > 7) st.disarm(); return; }
+          e.preventDefault(); st.applyDrag(t.clientY);
         }, { passive: false });
-        track.addEventListener('touchend', () => { if (input === 'touch') disarm(); });
-        track.addEventListener('touchcancel', () => { if (input === 'touch') disarm(); });
+        track.addEventListener('touchend', () => { if (st.input === 'touch') st.disarm(); });
+        track.addEventListener('touchcancel', () => { if (st.input === 'touch') st.disarm(); });
         track.addEventListener('mousedown', e => {
-          if (e.button !== 0 || input) return;
-          input = 'mouse'; armed = false; startX = e.clientX; startY = e.clientY; startVal = eqGains[idx];
+          if (e.button !== 0 || st.input) return;
+          st.input = 'mouse'; st.armed = false; st.startX = e.clientX; st.startY = e.clientY; st.startVal = eqGains[idx];
+          activeEqDrag = st;
           clearTimeout(holdTimer); holdTimer = setTimeout(armNow, 160);
         });
-        window.addEventListener('mousemove', e => {
-          if (input !== 'mouse') return;
-          if (!armed) { if (Math.abs(e.clientX - startX) > 7 || Math.abs(e.clientY - startY) > 7) disarm(); return; }
-          applyDrag(e.clientY);
-        });
-        window.addEventListener('mouseup', () => { if (input === 'mouse') disarm(); });
-        window.addEventListener('blur', disarm);
       });
     });
     syncAllEqUI();
@@ -2097,8 +2139,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     return { x: gx, z: gz };
   }
 
-  function drawRoom3D() {
-    if (activeView !== 'surround') return;
+  function drawRoom3D(ts) {
+    if (activeView !== 'surround' || document.hidden) return;
+    if (!dragMode && typeof ts === 'number' && ts - lastRoomDraw < 38) {
+      roomRafId = requestAnimationFrame(drawRoom3D);
+      return;
+    }
+    if (typeof ts === 'number') lastRoomDraw = ts;
     const cw = roomCanvas.width, ch = roomCanvas.height;
     const bronze = getCssVar('--bronze') || '#c79256';
     const silver = getCssVar('--silver-hi') || '#eceef1';
@@ -2341,15 +2388,16 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (myClientId) chimePulseUntil[myClientId] = nowPerf() + 900;
   }
 
-  // ---- Circular 64-Bar Radial Spectrum (zero-alloc gradient + 30fps Low mode) ----
+  // ---- Circular 64-Bar Radial Spectrum (320x320, precomputed trig, 25fps cap, offscreen pause) ----
   function drawDial(ts) {
-    if (running && quality === 'low' && typeof ts === 'number' && ts - lastDialDraw < 32) {
+    if (running && (document.hidden || activeView !== 'home')) return;
+    if (running && typeof ts === 'number' && ts - lastDialDraw < 38) {
       rafId = requestAnimationFrame(drawDial);
       return;
     }
     if (typeof ts === 'number') lastDialDraw = ts;
     const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
-    const baseR = 178, maxLen = 60;
+    const baseR = 113, maxLen = 38;
     const specA = getCssVar('--spec-a') || '#cfd3d9';
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
@@ -2359,8 +2407,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       dialGrad.addColorStop(1, specB);
     }
     ctx2d.clearRect(0, 0, w, h);
-    ctx2d.strokeStyle = 'rgba(207,211,217,0.16)'; ctx2d.lineWidth = 2;
-    ctx2d.beginPath(); ctx2d.arc(cx, cy, baseR - 6, 0, Math.PI * 2); ctx2d.stroke();
+    ctx2d.strokeStyle = 'rgba(207,211,217,0.16)'; ctx2d.lineWidth = 1.4;
+    ctx2d.beginPath(); ctx2d.arc(cx, cy, baseR - 4, 0, Math.PI * 2); ctx2d.stroke();
     if (running && analyser && freqData) analyser.getByteFrequencyData(freqData);
     ctx2d.lineCap = 'round';
     ctx2d.strokeStyle = running ? dialGrad : mutedCol;
@@ -2370,49 +2418,47 @@ PLAYER_HTML = r"""<!DOCTYPE html>
         const hi = i < BARS / 2 ? i : (BARS - 1 - i);
         target = freqData[Math.min(freqData.length - 1, Math.floor(hi * 2.2) + 1)] / 255.0;
       }
-      smoothBars[i] = smoothBars[i] * 0.72 + target * 0.28;
-      if (smoothBars[i] < 0.008) smoothBars[i] = 0;
-      const ang = (i / BARS) * Math.PI * 2 - Math.PI / 2;
-      const cos = Math.cos(ang), sin = Math.sin(ang), isMajor = (i % 8 === 0);
-      const len = running ? (9 + Math.pow(smoothBars[i], 1.15) * maxLen) : (isMajor ? 13 : 5);
+      const v = smoothBars[i] * 0.72 + target * 0.28;
+      smoothBars[i] = v < 0.008 ? 0 : v;
+      const cos = BAR_COS[i], sin = BAR_SIN[i], isMajor = (i % 8 === 0);
+      const len = running ? (6 + smoothBars[i] * (0.85 + 0.15 * smoothBars[i]) * maxLen) : (isMajor ? 8 : 3.5);
       const x1 = cx + cos * baseR, y1 = cy + sin * baseR, x2 = cx + cos * (baseR + len), y2 = cy + sin * (baseR + len);
       ctx2d.beginPath(); ctx2d.moveTo(x1, y1); ctx2d.lineTo(x2, y2);
-      ctx2d.lineWidth = running ? 4.1 : (isMajor ? 2.7 : 1.8);
+      ctx2d.lineWidth = running ? 2.6 : (isMajor ? 1.8 : 1.2);
       ctx2d.globalAlpha = running ? (0.42 + smoothBars[i] * 0.58) : (isMajor ? 0.52 : 0.26);
       ctx2d.stroke();
     }
     ctx2d.globalAlpha = 1;
-    if (running) rafId = requestAnimationFrame(drawDial);
+    if (running && !document.hidden && activeView === 'home') rafId = requestAnimationFrame(drawDial);
   }
 
-  // ---- Web Audio Graph (Mastering Loudness + Post-Limiter 3D Distance + Direct Low-CPU Output) ----
+  // ---- Web Audio Graph (Android-Safe Playback Context + Dynamic Bypass + Post-Limiter 3D Distance) ----
   function setupAudio() {
     try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      try { audioCtx = new AC({ latencyHint: 'interactive' }); } catch (_) { audioCtx = new AC(); }
+      try { audioCtx = new AC({ latencyHint: 'playback', sampleRate: sampleRate || 48000 }); }
+      catch (_) { try { audioCtx = new AC({ latencyHint: 'playback' }); } catch (__) { audioCtx = new AC(); } }
       inputBus = audioCtx.createGain();
-      // 1. Sub-bass excursion guard removes inaudible speaker-flapping rumble -> huge clean loudness headroom
+      // 1. Sub-bass excursion guard removes speaker-flapping rumble -> huge clean loudness headroom
       subGuard = audioCtx.createBiquadFilter();
-      subGuard.type = 'highpass'; subGuard.frequency.value = 72; subGuard.Q.value = 0.72;
-      // 2. Gentle leveling compressor brings quiet footsteps & dialogue up cleanly
-      preComp = audioCtx.createDynamicsCompressor();
-      preComp.attack.value = 0.008; preComp.release.value = 0.16;
-      // 3. 8-band user EQ
+      subGuard.type = 'highpass'; subGuard.frequency.value = 68; subGuard.Q.value = 0.72;
+      // 2. 8-band user EQ (automatically bypassed when all bands are 0 dB!)
       eqNodes = EQ_BANDS.map((b, i) => {
         const f = audioCtx.createBiquadFilter();
         f.type = b.type; f.frequency.value = b.freq; f.Q.value = b.q; f.gain.value = eqGains[i];
         return f;
       });
-      // 4. Clean Volume drive (up to +12.9 dB at 150%) -> zero-CPU soft-clipper -> brickwall safety limiter
+      for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
+      // 3. Clean Volume drive (up to +12.9 dB at 150%) -> zero-CPU soft-clipper -> brickwall safety limiter
       gainNode = audioCtx.createGain();
       gainNode.gain.value = muted ? 0 : volumeGainForPct(volumePct);
       softClip = audioCtx.createWaveShaper();
-      softClip.oversample = 'none'; // zero 2x resampling CPU spike on older Android phones
+      softClip.oversample = 'none';
       limiter = audioCtx.createDynamicsCompressor();
-      limiter.attack.value = 0.002; limiter.release.value = 0.06;
+      limiter.attack.value = 0.003; limiter.release.value = 0.08;
       applyLimiterForQuality();
-      // 5. POST-LIMITER 3D spatial distance gain + air absorption (preserves full 16.5 dB near-vs-corner gap!)
+      // 4. POST-LIMITER 3D spatial distance gain + optional air filters (bypassed outside Surround!)
       spatialGain = audioCtx.createGain();
       spatialGain.gain.value = 1.0;
       airLpf = audioCtx.createBiquadFilter();
@@ -2424,18 +2470,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       freqData = new Uint8Array(analyser.frequencyBinCount);
 
       inputBus.connect(subGuard);
-      subGuard.connect(preComp);
-      preComp.connect(eqNodes[0]);
-      for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
-      eqNodes[eqNodes.length - 1].connect(gainNode);
       gainNode.connect(softClip);
       softClip.connect(limiter);
       limiter.connect(spatialGain);
-      spatialGain.connect(airLpf);
-      airLpf.connect(spatialShelf);
-      spatialShelf.connect(analyser);
-      // Direct native OS output (avoids glitchy Android WebRTC MediaStream double-buffer)
       analyser.connect(audioCtx.destination);
+      eqActiveInGraph = null; surrActiveInGraph = null;
+      rewireAudioGraph();
       updateSpatialShelf();
       audioCtx.onstatechange = () => {
         if (running && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
@@ -2451,7 +2491,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     keepAlive.volume = 0.01;
     try { keepAlive.play().catch(() => {}); } catch (_) {}
     nextTime = 0;
-    pendingChunks = []; pendingFrames = 0;
   }
 
   function updateMediaSession(playing) {
@@ -2494,49 +2533,76 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     clockSynced = true;
   }
 
-  // ---- Timestamped Binary Audio Decoder (Stereo 0x11..0x14 + 1ch Mono 0x21..0x24) + Coalesced Anti-Stutter ----
-  function flushPendingAudio() {
-    if (!audioCtx || !running || pendingChunks.length === 0 || pendingFrames <= 0) {
-      pendingChunks = []; pendingFrames = 0; return;
-    }
-    const ch = pendingCh;
-    const rate = pendingRate;
-    const totalFrames = pendingFrames;
-    const srvMs = pendingSrvMs;
-    const chunks = pendingChunks;
-    pendingChunks = []; pendingFrames = 0;
+  // ---- Aligned 16-Byte Zero-Copy Binary Decoder + Planar Hi-Res + Quartz Drift PLL ----
+  function playAudioFrame(arrayBuf) {
+    if (!audioCtx || !running || !arrayBuf || arrayBuf.byteLength < 20) return;
+    rxBytesWin += arrayBuf.byteLength;
+    const hdr = new DataView(arrayBuf, 0, 16);
+    const tag = hdr.getUint8(0);
+    const flags = hdr.getUint8(1);
+    const srvMs = hdr.getFloat64(8, true);
 
-    const buf = audioCtx.createBuffer(ch, totalFrames, rate);
-    const ch0 = buf.getChannelData(0);
-    const ch1 = ch > 1 ? buf.getChannelData(1) : null;
-    let off = 0;
-    for (let c = 0; c < chunks.length; c++) {
-      const item = chunks[c];
-      ch0.set(item.l, off);
-      if (ch1 && item.r) ch1.set(item.r, off);
-      off += item.n;
-    }
+    const isMono = (tag >= 0x21 && tag <= 0x24);
+    const baseTag = isMono ? (tag - 0x10) : tag;
+    const ch = isMono ? 1 : 2;
+    let frameRate = sampleRate, frames = 0, buf = null, ch0 = null, ch1 = null;
+
+    if (baseTag === 0x13) {
+      const sampleBytes = ch * 4;
+      frames = Math.floor((arrayBuf.byteLength - 16) / sampleBytes);
+      if (frames <= 0 || arrayBuf.byteLength < 16 + frames * sampleBytes) return;
+      const f32 = new Float32Array(arrayBuf, 16, frames * ch);
+      buf = audioCtx.createBuffer(ch, frames, frameRate);
+      ch0 = buf.getChannelData(0);
+      if (isMono) {
+        ch0.set(f32);
+      } else if (flags & 1) {
+        ch1 = buf.getChannelData(1);
+        ch0.set(f32.subarray(0, frames));
+        ch1.set(f32.subarray(frames, frames * 2));
+      } else {
+        ch1 = buf.getChannelData(1);
+        for (let i = 0, j = 0; i < frames; i++, j += 2) { ch0[i] = f32[j]; ch1[i] = f32[j + 1]; }
+      }
+    } else if (baseTag === 0x14 || baseTag === 0x12 || baseTag === 0x11) {
+      frameRate = (baseTag === 0x14) ? Math.round(sampleRate / 3) : (baseTag === 0x12) ? Math.round(sampleRate / 2) : sampleRate;
+      const sampleBytes = ch * 2;
+      frames = Math.floor((arrayBuf.byteLength - 16) / sampleBytes);
+      if (frames <= 0 || arrayBuf.byteLength < 16 + frames * sampleBytes) return;
+      const i16 = new Int16Array(arrayBuf, 16, frames * ch);
+      const inv = 1 / 32768;
+      buf = audioCtx.createBuffer(ch, frames, frameRate);
+      ch0 = buf.getChannelData(0);
+      if (isMono) {
+        for (let i = 0; i < frames; i++) ch0[i] = i16[i] * inv;
+      } else {
+        ch1 = buf.getChannelData(1);
+        for (let i = 0, j = 0; i < frames; i++, j += 2) { ch0[i] = i16[j] * inv; ch1[i] = i16[j + 1] * inv; }
+      }
+    } else return;
 
     const now = audioCtx.currentTime;
+    while (activeSources.length && activeSources[0].end <= now) activeSources.shift();
+
     let rateTrim = 1.0;
     let fadedStart = false;
 
     if (roomMode === 'surround' && clockSynced) {
       const estSrvNow = nowPerf() + clockOffsetMs;
-      const sharedTargetMs = Math.max(95, bufferMs) + adaptiveJitterMs;
+      const sharedTargetMs = Math.max(100, bufferMs) + adaptiveJitterMs;
       const desiredAt = now + (srvMs + sharedTargetMs - estSrvNow) / 1000.0;
       if (desiredAt < now - 0.015) {
         lateStreak++;
         cleanStreak = 0;
         if (lateStreak >= 2) {
-          adaptiveJitterMs = Math.min(140, adaptiveJitterMs + 16);
+          adaptiveJitterMs = Math.min(160, adaptiveJitterMs + 18);
           lateStreak = 0;
         }
-        return; // genuinely expired frame
+        return;
       }
       lateStreak = 0;
       cleanStreak++;
-      if (cleanStreak >= 100 && adaptiveJitterMs > 0) {
+      if (cleanStreak >= 80 && adaptiveJitterMs > 0) {
         adaptiveJitterMs = Math.max(0, adaptiveJitterMs - 2);
         cleanStreak = 0;
       }
@@ -2551,22 +2617,22 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       }
     } else {
       const effTarget = Math.max(0.04, targetDelay) + (adaptiveJitterMs / 1000.0);
+      const qAhead = nextTime - now;
       if (nextTime < now + 0.005) {
-        lateStreak++;
+        adaptiveJitterMs = Math.min(160, adaptiveJitterMs + 20);
         cleanStreak = 0;
-        if (lateStreak >= 2) {
-          adaptiveJitterMs = Math.min(140, adaptiveJitterMs + 18);
-          lateStreak = 0;
-        }
         nextTime = now + effTarget;
         fadedStart = true;
-      } else if (nextTime > now + effTarget + 0.24) {
-        // Skip excess backlog cleanly WITHOUT rewinding nextTime backwards over active audio!
-        return;
+      } else if (qAhead > effTarget + 0.34) {
+        return; // skip stale overflow cleanly without rewinding active audio
       } else {
-        lateStreak = 0;
+        if (qAhead > effTarget + 0.025) {
+          rateTrim = clamp(1.0 + (qAhead - effTarget) * 0.025, 1.0, 1.004);
+        } else if (qAhead < effTarget - 0.025) {
+          rateTrim = clamp(1.0 - (effTarget - qAhead) * 0.025, 0.996, 1.0);
+        }
         cleanStreak++;
-        if (cleanStreak >= 100 && adaptiveJitterMs > 0) {
+        if (cleanStreak >= 80 && adaptiveJitterMs > 0) {
           adaptiveJitterMs = Math.max(0, adaptiveJitterMs - 2);
           cleanStreak = 0;
         }
@@ -2575,7 +2641,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     }
 
     if (fadedStart) {
-      const ramp = Math.min(64, Math.floor(totalFrames / 4));
+      const ramp = Math.min(64, Math.floor(frames / 4));
       for (let i = 0; i < ramp; i++) {
         const k = i / ramp;
         ch0[i] *= k;
@@ -2592,58 +2658,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     src.start(startAt);
     nextTime = startAt + dur;
     activeSources.push({ node: src, start: startAt, end: nextTime });
-    if (activeSources.length > 48) activeSources = activeSources.filter(e => e.end > now);
-  }
-
-  function playAudioFrame(arrayBuf) {
-    if (!audioCtx || !running || !arrayBuf || arrayBuf.byteLength < 15) return;
-    rxBytesWin += arrayBuf.byteLength;
-    const hdr = new DataView(arrayBuf, 0, 13);
-    const tag = hdr.getUint8(0);
-    const srvMs = hdr.getFloat64(5, true);
-    const payload = arrayBuf.slice(13); // 13 is not 4-byte aligned
-
-    const isMono = (tag >= 0x21 && tag <= 0x24);
-    const baseTag = isMono ? (tag - 0x10) : tag;
-    let frameRate = sampleRate, frames = 0, ch = isMono ? 1 : 2, l = null, r = null;
-
-    if (baseTag === 0x13) {
-      const step = isMono ? 4 : 8;
-      const f32 = new Float32Array(payload, 0, Math.floor(payload.byteLength / step) * ch);
-      frames = isMono ? f32.length : (f32.length >> 1); if (frames <= 0) return;
-      if (isMono) { l = f32; }
-      else {
-        l = new Float32Array(frames); r = new Float32Array(frames);
-        for (let i = 0, j = 0; i < frames; i++, j += 2) { l[i] = f32[j]; r[i] = f32[j + 1]; }
-      }
-    } else if (baseTag === 0x14 || baseTag === 0x12 || baseTag === 0x11) {
-      frameRate = (baseTag === 0x14) ? Math.round(sampleRate / 3) : (baseTag === 0x12) ? Math.round(sampleRate / 2) : sampleRate;
-      const step = isMono ? 2 : 4;
-      const i16 = new Int16Array(payload, 0, Math.floor(payload.byteLength / step) * ch);
-      frames = isMono ? i16.length : (i16.length >> 1); if (frames <= 0) return;
-      const inv = 1 / 32768;
-      l = new Float32Array(frames);
-      if (isMono) {
-        for (let i = 0; i < frames; i++) l[i] = i16[i] * inv;
-      } else {
-        r = new Float32Array(frames);
-        for (let i = 0, j = 0; i < frames; i++, j += 2) { l[i] = i16[j] * inv; r[i] = i16[j + 1] * inv; }
-      }
-    } else return;
-
-    // If format changed mid-stream, flush previous batch first
-    if (pendingChunks.length > 0 && (pendingRate !== frameRate || pendingCh !== ch)) {
-      flushPendingAudio();
-    }
-    if (pendingChunks.length === 0) {
-      pendingRate = frameRate; pendingCh = ch; pendingSrvMs = srvMs;
-    }
-    pendingChunks.push({ l, r, n: frames });
-    pendingFrames += frames;
-
-    // Coalesce 2x 20ms (=40ms) on Low/Std/higher buffer to cut AudioBufferSourceNode & GC load in half!
-    const batchTarget = (quality === 'low' || quality === 'std' || bufferMs >= 90) ? 2 : 1;
-    if (pendingChunks.length >= batchTarget) flushPendingAudio();
   }
 
   function requestWakeLock() { try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(lk => { wakeLock = lk; }).catch(() => {}); } catch (_) {} }
@@ -2718,31 +2732,35 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function start() {
     running = true; playBtn.classList.add('active');
-    rxBytesWin = 0; rxWinStart = nowPerf(); rxRateText = '';
+    rxBytesWin = 0; rxWinStart = nowPerf(); rxRateText = ''; lastLiveBufTxt = '';
     setupAudio(); updateMediaSession(true); requestWakeLock(); connectWs();
     clearInterval(statsTimer);
     statsTimer = setInterval(() => {
-      if (!running || !audioCtx) { liveBufEl.textContent = ''; return; }
+      if (!running || !audioCtx) {
+        if (lastLiveBufTxt !== '') { lastLiveBufTxt = ''; liveBufEl.textContent = ''; }
+        return;
+      }
       const qMs = Math.max(0, Math.round((nextTime - audioCtx.currentTime) * 1000));
-      liveBufEl.textContent = 'Live: ' + qMs + ' ms';
+      const txt = 'Live: ' + qMs + ' ms';
+      if (txt !== lastLiveBufTxt) { lastLiveBufTxt = txt; liveBufEl.textContent = txt; }
       const nowMs = nowPerf(), dt = (nowMs - rxWinStart) / 1000;
       if (dt >= 1.0) {
         const bps = (rxBytesWin * 8) / dt;
         rxRateText = bps >= 1000000 ? (bps / 1000000).toFixed(2) + ' Mbps' : Math.round(bps / 1000) + ' kbps';
         rxBytesWin = 0; rxWinStart = nowMs; updateFormatLabel();
       }
-    }, 200);
-    cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial);
+    }, 500);
+    cancelAnimationFrame(rafId);
+    if (!document.hidden && activeView === 'home') rafId = requestAnimationFrame(drawDial);
   }
 
   function stop() {
     running = false; playBtn.classList.remove('active');
     clearTimeout(reconnectTimer); clearInterval(statsTimer); clearInterval(syncTimer);
-    liveBufEl.textContent = ''; rxRateText = ''; updateFormatLabel();
+    lastLiveBufTxt = ''; liveBufEl.textContent = ''; rxRateText = ''; updateFormatLabel();
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
     activeSources = [];
-    pendingChunks = []; pendingFrames = 0;
     try { keepAlive.pause(); } catch (_) {}
     updateMediaSession(false); releaseWakeLock();
     cancelAnimationFrame(rafId); smoothBars.fill(0); drawDial();
@@ -2795,11 +2813,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   document.querySelectorAll('.th-btn').forEach(btn => btn.addEventListener('click', () => applyTheme(btn.dataset.theme)));
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && running) {
+    if (document.hidden) {
+      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(roomRafId);
+      return;
+    }
+    if (running) {
       if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) { audioCtx.resume().catch(() => {}); nextTime = 0; }
       try { keepAlive.play().catch(() => {}); } catch (_) {}
       sendSyncPing(); requestWakeLock();
+      if (activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
     }
+    if (activeView === 'surround') startRoomLoop();
   });
 
   let resizeTimer = null;
@@ -2823,8 +2848,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   try {
     const st = localStorage.getItem('resonix_theme'); if (st) applyTheme(st);
-    const sq = localStorage.getItem('resonix_quality'); if (sq) applyQuality(sq);
-    const sd = localStorage.getItem('resonix_delay'); if (sd) { delaySlider.value = sd; applyDelay(sd); }
+    const sq = localStorage.getItem('resonix_quality_v27'); if (sq) applyQuality(sq);
+    const sd = localStorage.getItem('resonix_delay_v27'); if (sd) { delaySlider.value = sd; applyDelay(sd); }
     const se = localStorage.getItem('resonix_eq8');
     const sp = localStorage.getItem('resonix_eq_preset_name');
     if (se) {
@@ -2993,15 +3018,25 @@ def _fir_decimate_py(stereo_l: List[float], stereo_r: List[float], taps: Tuple[f
 
 
 def encode_stamped_stereo(raw_stereo_f32: bytes, quality: str, seq: int, srv_ms: float) -> bytes:
-    """13-byte header (<BId: tag, seq, srv_ms) + encoded stereo payload."""
+    """16-byte aligned header (<BBHId: tag, flags, 0, seq, srv_ms) + stereo payload.
+    Hi-Res (0x13) uses flags=1 planar float32 [L0..Ln-1, R0..Rn-1] for zero-loop decode on phone.
+    """
     q = _LEGACY_QUALITY.get(quality, quality)
     if q not in _TAG_MAP:
-        q = "cd"
-    hdr = struct.pack("<BId", _TAG_MAP[q], seq & 0xFFFFFFFF, float(srv_ms))
+        q = "hires"
+    tag = _TAG_MAP[q]
 
     if q == "hires":
+        if _np is not None:
+            arr = _np.frombuffer(raw_stereo_f32, dtype="<f4")
+            frames = (arr.size // 2) * 2
+            planar = _np.ascontiguousarray(arr[:frames].reshape(-1, 2).T)
+            hdr = struct.pack("<BBHId", tag, 1, 0, seq & 0xFFFFFFFF, float(srv_ms))
+            return hdr + planar.tobytes()
+        hdr = struct.pack("<BBHId", tag, 0, 0, seq & 0xFFFFFFFF, float(srv_ms))
         return hdr + raw_stereo_f32
 
+    hdr = struct.pack("<BBHId", tag, 0, 0, seq & 0xFFFFFFFF, float(srv_ms))
     if _np is not None:
         arr = _np.frombuffer(raw_stereo_f32, dtype="<f4")
         frames = (arr.size // 2) * 2
@@ -3032,11 +3067,11 @@ def encode_stamped_stereo(raw_stereo_f32: bytes, quality: str, seq: int, srv_ms:
 
 
 def encode_spatial_mono(mono_samples, quality: str, seq: int, srv_ms: float) -> bytes:
-    """13-byte header (<BId: mono tag 0x21..0x24, seq, srv_ms) + 1ch payload (halves Wi-Fi bandwidth!)."""
+    """16-byte aligned header (<BBHId: mono tag 0x21..0x24, 0, 0, seq, srv_ms) + 1ch payload."""
     q = _LEGACY_QUALITY.get(quality, quality)
     if q not in _MONO_TAG_MAP:
-        q = "cd"
-    hdr = struct.pack("<BId", _MONO_TAG_MAP[q], seq & 0xFFFFFFFF, float(srv_ms))
+        q = "hires"
+    hdr = struct.pack("<BBHId", _MONO_TAG_MAP[q], 0, 0, seq & 0xFFFFFFFF, float(srv_ms))
 
     if _np is not None:
         arr = _np.asarray(mono_samples, dtype="<f4")
@@ -3279,8 +3314,8 @@ class ClientState:
         self.x: float = pos[0]
         self.z: float = pos[1]
         self.y: float = pos[2]
-        self.quality: str = "cd"
-        self.buffer_ms: int = 80
+        self.quality: str = "hires"
+        self.buffer_ms: int = 120
         self.max_frames: int = 20
         self.rtt_ms: float = 0.0
         self.drift_ms: float = 0.0
@@ -3296,8 +3331,8 @@ class ClientState:
         if isinstance(buffer_ms, (int, float)):
             bm = max(20, min(240, int(buffer_ms)))
             self.buffer_ms = bm
-            # Generous 360-1000ms burst tolerance prevents Wi-Fi DTIM sleep from dropping audio!
-            self.max_frames = max(18, min(50, int(bm / 20) + 12))
+            # Sized for 40ms packets (640-1600ms burst tolerance for Wi-Fi DTIM sleep)
+            self.max_frames = max(16, min(40, int(bm / 40) + 14))
             with self.qlock:
                 while self.q.qsize() > self.max_frames:
                     try:
@@ -3381,6 +3416,12 @@ class AudioBroadcaster:
     def listener_count(self) -> int:
         with self.lock:
             return len(self.clients)
+
+    def min_client_buffer_ms(self) -> int:
+        with self.lock:
+            if not self.clients:
+                return 120
+            return min(c.buffer_ms for c in self.clients)
 
     def config_frame(self) -> bytes:
         msg = json.dumps({
@@ -3666,15 +3707,22 @@ class AudioBroadcaster:
                     break
 
                 pending = bytearray()
+                coalesce = bytearray()
+                coalesce_n = 0
                 while not self.stop_event.is_set():
                     data = stdout.read(chunk_bytes - len(pending))
                     if not data:
                         break
                     pending.extend(data)
                     if len(pending) >= chunk_bytes:
-                        raw = bytes(pending[:chunk_bytes])
+                        coalesce.extend(pending[:chunk_bytes])
                         del pending[:chunk_bytes]
-                        self._broadcast_audio(raw, in_ch)
+                        coalesce_n += 1
+                        want_blocks = 1 if self.min_client_buffer_ms() < 65 else 2
+                        if coalesce_n >= want_blocks:
+                            self._broadcast_audio(bytes(coalesce), in_ch)
+                            coalesce.clear()
+                            coalesce_n = 0
 
                 rc = proc.wait()
                 if self.stop_event.is_set():
@@ -3770,7 +3818,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             accept = base64.b64encode(hashlib.sha1((key + WS_MAGIC).encode("ascii")).digest()).decode("ascii")
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             try:
-                conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+                conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 262144)
             except OSError:
                 pass
             conn.settimeout(None)

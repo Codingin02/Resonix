@@ -219,7 +219,7 @@ class ResonixApp:
 
     def print_menu(self) -> None:
         print()
-        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v2.6 · audio bridge · interactive CLI{C_RST}")
+        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v2.7 · audio bridge · interactive CLI{C_RST}")
         print()
         print(f"  {C_CYAN}[1]{C_RST} {C_WHITE}Bluetooth         {C_DIM}HP ke laptop (native){C_RST}")
         print(f"  {C_CYAN}[2]{C_RST} {C_WHITE}Hotspot / Wi-Fi   {C_DIM}HP ke laptop (speaker HP tetap nyala; '2 mute' utk senyap){C_RST}")
@@ -415,7 +415,7 @@ class ResonixApp:
         port = st["port"]
         qr = cast_server.encode_qr(url)
         print()
-        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v2.6 · laptop -> hp (background aktif){C_RST}")
+        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v2.7 · laptop -> hp (background aktif){C_RST}")
         print()
         print(cast_server.render_qr_terminal(qr))
         print()
