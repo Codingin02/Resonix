@@ -264,7 +264,7 @@ class ResonixApp:
 
     def print_menu(self) -> None:
         print()
-        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v5.0 · all-in-one audio suite · interactive CLI{C_RST}")
+        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v5.1 · all-in-one audio suite · interactive CLI{C_RST}")
         print()
         print(f"  {C_CYAN}[1]{C_RST} {C_WHITE}Bluetooth         {C_DIM}HP ke laptop (native){C_RST}")
         print(f"  {C_CYAN}[2]{C_RST} {C_WHITE}Hotspot / Wi-Fi   {C_DIM}HP ke laptop (speaker HP tetap nyala; '2 mute' utk senyap){C_RST}")
@@ -484,7 +484,7 @@ class ResonixApp:
         usb_ser = self._setup_usb_reverse(port)
         qr = cast_server.encode_qr(url)
         print()
-        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v5.0{C_RST}")
+        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v5.1{C_RST}")
         print()
         print(cast_server.render_qr_terminal(qr))
         print()
@@ -496,9 +496,9 @@ class ResonixApp:
             print(f"  {C_DIM}alt  http://{alt_ip}:{port}  ({alt_label}){C_RST}")
         rate_khz = int(st["sampleRate"]) / 1000.0  # type: ignore[arg-type]
         print(f"  {C_DIM}Sumber     {C_RST}{st['device']} · {rate_khz:.1f} kHz")
-        engines = ["Sync (PCM 3D)"]
+        engines = ["PCM (3D)"]
         if cast_server.FFMPEG_EXE:
-            engines.append("Native (FLAC/ALAC)")
+            engines.append("Stream (FLAC/ALAC)")
         if cast_server.WEBRTC_READY:
             engines.append("WebRTC (Opus UDP)")
         print(f"  {C_DIM}Mesin      {C_RST}{' · '.join(engines)}")
