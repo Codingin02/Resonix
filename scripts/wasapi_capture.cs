@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 
 namespace ResonixCapture
@@ -79,6 +82,143 @@ namespace ResonixCapture
         [PreserveSig] int GetNextPacketSize(out uint pNumFramesInNextPacket);
     }
 
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioSessionManager2
+    {
+        [PreserveSig] int GetAudioSessionControl(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr SessionControl);
+        [PreserveSig] int GetSimpleAudioVolume(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr AudioVolume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator SessionEnum);
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioSessionEnumerator
+    {
+        [PreserveSig] int GetCount(out int SessionCount);
+        [PreserveSig] int GetSession(int SessionCount, out IAudioSessionControl Session);
+    }
+
+    [ComImport, Guid("F4B1A599-7266-4319-A8CA-E70ACB11E8CD"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioSessionControl
+    {
+        [PreserveSig] int GetState(out int pRetVal);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+    }
+
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioSessionControl2
+    {
+        [PreserveSig] int GetState(out int pRetVal);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+        [PreserveSig] int GetGroupingParam(out Guid pRetVal);
+        [PreserveSig] int SetGroupingParam(ref Guid Override, ref Guid EventContext);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr NewNotifications);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr NewNotifications);
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+        [PreserveSig] int GetProcessId(out uint pRetVal);
+        [PreserveSig] int IsSystemSoundsSession();
+    }
+
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float pfPeak);
+    }
+
+    [ComImport, Guid("41D949AB-9862-444A-80F6-C261334DA5EB"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IActivateAudioInterfaceCompletionHandler
+    {
+        [PreserveSig] int ActivateCompleted(IActivateAudioInterfaceAsyncOperation activateOperation);
+    }
+
+    [ComImport, Guid("72A22D78-CDE4-431D-B8CC-843A71199B6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IActivateAudioInterfaceAsyncOperation
+    {
+        [PreserveSig] int GetActivateResult(out int activateResult, [MarshalAs(UnmanagedType.IUnknown)] out object activatedInterface);
+    }
+
+    [ComImport, Guid("94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAgileObject {}
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS
+    {
+        public uint TargetProcessId;
+        public int ProcessLoopbackMode;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct AUDIOCLIENT_ACTIVATION_PARAMS
+    {
+        public int ActivationType;
+        public AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS ProcessLoopbackParams;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct BLOB_PROPVARIANT
+    {
+        public ushort vt;
+        public ushort r1;
+        public ushort r2;
+        public ushort r3;
+        public uint cbSize;
+        public IntPtr pBlobData;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WAVEFORMATEX_RAW
+    {
+        public ushort wFormatTag;
+        public ushort nChannels;
+        public uint nSamplesPerSec;
+        public uint nAvgBytesPerSec;
+        public ushort nBlockAlign;
+        public ushort wBitsPerSample;
+        public ushort cbSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    internal struct PROCESSENTRY32
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    internal class LoopbackCompletionHandler : IActivateAudioInterfaceCompletionHandler, IAgileObject
+    {
+        public ManualResetEventSlim Done = new ManualResetEventSlim(false);
+        public int Hr = -1;
+        public object InterfaceObj = null;
+
+        public int ActivateCompleted(IActivateAudioInterfaceAsyncOperation activateOperation)
+        {
+            activateOperation.GetActivateResult(out Hr, out InterfaceObj);
+            Done.Set();
+            return 0;
+        }
+    }
+
+    internal class SessionEntry
+    {
+        public int Pid;
+        public string Proc;
+        public string Title;
+        public bool Active;
+        public float Peak;
+    }
+
     internal static class Program
     {
         private const int CLSCTX_ALL = 23;
@@ -107,7 +247,10 @@ namespace ResonixCapture
         private static readonly Guid KSDATAFORMAT_SUBTYPE_PCM = new Guid("00000001-0000-0010-8000-00aa00389b71");
         private static readonly Guid IID_IAudioClient = new Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2");
         private static readonly Guid IID_IAudioCaptureClient = new Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317");
+        private static readonly Guid IID_IAudioSessionManager2 = new Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
         private static readonly Guid PKEY_Device_FriendlyName_FmtId = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0");
+        private const uint TH32CS_SNAPPROCESS = 0x00000002;
+        private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
 
         [DllImport("ole32.dll")]
         private static extern int PropVariantClear(ref PROPVARIANT pvar);
@@ -117,6 +260,289 @@ namespace ResonixCapture
 
         [DllImport("winmm.dll")]
         private static extern uint timeEndPeriod(uint uPeriod);
+
+        [DllImport("mmdevapi.dll", ExactSpelling = true, PreserveSig = true)]
+        private static extern int ActivateAudioInterfaceAsync(
+            [MarshalAs(UnmanagedType.LPWStr)] string deviceInterfacePath,
+            ref Guid riid,
+            ref BLOB_PROPVARIANT activationParams,
+            IActivateAudioInterfaceCompletionHandler completionHandler,
+            out IActivateAudioInterfaceAsyncOperation activationOperation
+        );
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessID);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern bool Process32First(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern bool Process32Next(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        private static Dictionary<int, int> BuildParentMap(out Dictionary<int, string> nameMap)
+        {
+            Dictionary<int, int> parentMap = new Dictionary<int, int>();
+            nameMap = new Dictionary<int, string>();
+            IntPtr snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if (snap == INVALID_HANDLE_VALUE || snap == IntPtr.Zero)
+                return parentMap;
+            try
+            {
+                PROCESSENTRY32 pe = new PROCESSENTRY32();
+                pe.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32));
+                if (Process32First(snap, ref pe))
+                {
+                    do
+                    {
+                        int pid = (int)pe.th32ProcessID;
+                        int ppid = (int)pe.th32ParentProcessID;
+                        string exe = pe.szExeFile ?? "";
+                        if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                            exe = exe.Substring(0, exe.Length - 4);
+                        parentMap[pid] = ppid;
+                        nameMap[pid] = exe;
+                    } while (Process32Next(snap, ref pe));
+                }
+            }
+            catch { }
+            finally
+            {
+                CloseHandle(snap);
+            }
+            return parentMap;
+        }
+
+        private static int ResolveSameNameRoot(int pid, string procName, Dictionary<int, int> parentMap, Dictionary<int, string> nameMap)
+        {
+            int cur = pid;
+            HashSet<int> seen = new HashSet<int>();
+            while (seen.Add(cur))
+            {
+                int ppid;
+                if (!parentMap.TryGetValue(cur, out ppid) || ppid <= 0 || ppid == cur)
+                    break;
+                string pname;
+                if (!nameMap.TryGetValue(ppid, out pname))
+                    break;
+                if (!string.Equals(pname, procName, StringComparison.OrdinalIgnoreCase))
+                    break;
+                cur = ppid;
+            }
+            return cur;
+        }
+
+        private static bool IsDescendantOrSelf(int pid, int rootPid, Dictionary<int, int> parentMap)
+        {
+            int cur = pid;
+            HashSet<int> seen = new HashSet<int>();
+            while (seen.Add(cur))
+            {
+                if (cur == rootPid) return true;
+                int ppid;
+                if (!parentMap.TryGetValue(cur, out ppid) || ppid <= 0 || ppid == cur)
+                    break;
+                cur = ppid;
+            }
+            return false;
+        }
+
+        private static void EmitSessions(IMMDevice device, int selfPid)
+        {
+            if (device == null) return;
+            object mgrObj = null;
+            IAudioSessionManager2 mgr = null;
+            IAudioSessionEnumerator se = null;
+            try
+            {
+                Guid iidMgr = IID_IAudioSessionManager2;
+                int hr = device.Activate(ref iidMgr, CLSCTX_ALL, IntPtr.Zero, out mgrObj);
+                if (hr != 0 || mgrObj == null) return;
+                mgr = (IAudioSessionManager2)mgrObj;
+                if (mgr.GetSessionEnumerator(out se) != 0 || se == null) return;
+                int count = 0;
+                if (se.GetCount(out count) != 0 || count <= 0)
+                {
+                    Console.Error.WriteLine("{\"type\":\"sessions\",\"apps\":[]}");
+                    Console.Error.Flush();
+                    return;
+                }
+
+                Dictionary<int, string> nameMap;
+                Dictionary<int, int> parentMap = BuildParentMap(out nameMap);
+                Dictionary<string, SessionEntry> grouped = new Dictionary<string, SessionEntry>();
+                Dictionary<string, string> bestTitleByProc = new Dictionary<string, string>();
+                Dictionary<int, string> titleCache = new Dictionary<int, string>();
+
+                for (int i = 0; i < count; i++)
+                {
+                    IAudioSessionControl ctrl = null;
+                    try
+                    {
+                        if (se.GetSession(i, out ctrl) != 0 || ctrl == null) continue;
+                        IAudioSessionControl2 c2 = ctrl as IAudioSessionControl2;
+                        if (c2 == null) continue;
+                        uint upid = 0;
+                        if (c2.GetProcessId(out upid) != 0 || upid == 0) continue;
+                        int pid = (int)upid;
+                        if (pid == selfPid) continue;
+
+                        string procName = "";
+                        if (!nameMap.TryGetValue(pid, out procName) || string.IsNullOrWhiteSpace(procName))
+                        {
+                            try
+                            {
+                                Process pr = Process.GetProcessById(pid);
+                                procName = pr.ProcessName;
+                            }
+                            catch
+                            {
+                                continue;
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(procName)) continue;
+                        string procLow = procName.ToLowerInvariant();
+                        if (procLow == "idle" || procLow == "wasapi_capture") continue;
+
+                        int state = 0;
+                        ctrl.GetState(out state);
+                        float peak = 0.0f;
+                        IAudioMeterInformation meter = ctrl as IAudioMeterInformation;
+                        if (meter != null)
+                        {
+                            try { meter.GetPeakValue(out peak); } catch { }
+                        }
+                        bool active = (state == 1 || peak > 0.0005f);
+
+                        int rootPid = ResolveSameNameRoot(pid, procName, parentMap, nameMap);
+                        string title = "";
+                        try
+                        {
+                            Process rpr = Process.GetProcessById(rootPid);
+                            title = rpr.MainWindowTitle ?? "";
+                        }
+                        catch { }
+                        if (string.IsNullOrWhiteSpace(title))
+                        {
+                            try
+                            {
+                                Process pr2 = Process.GetProcessById(pid);
+                                title = pr2.MainWindowTitle ?? "";
+                            }
+                            catch { }
+                        }
+                        if (string.IsNullOrWhiteSpace(title))
+                        {
+                            string cachedT;
+                            if (titleCache.TryGetValue(rootPid, out cachedT))
+                            {
+                                title = cachedT;
+                            }
+                            else
+                            {
+                                string foundT = "";
+                                try
+                                {
+                                    Process[] peers = Process.GetProcessesByName(procName);
+                                    for (int pi = 0; pi < peers.Length; pi++)
+                                    {
+                                        try
+                                        {
+                                            string pt = peers[pi].MainWindowTitle ?? "";
+                                            if (!string.IsNullOrWhiteSpace(pt))
+                                            {
+                                                if (IsDescendantOrSelf(peers[pi].Id, rootPid, parentMap) || foundT.Length == 0)
+                                                {
+                                                    if (pt.Length > foundT.Length || IsDescendantOrSelf(peers[pi].Id, rootPid, parentMap))
+                                                        foundT = pt;
+                                                }
+                                            }
+                                        }
+                                        catch { }
+                                    }
+                                }
+                                catch { }
+                                titleCache[rootPid] = foundT;
+                                title = foundT;
+                            }
+                        }
+
+                        if (title.Length > 0)
+                        {
+                            string prevBest;
+                            if (!bestTitleByProc.TryGetValue(procLow, out prevBest) || title.Length > prevBest.Length)
+                                bestTitleByProc[procLow] = title;
+                        }
+
+                        string key = rootPid.ToString(CultureInfo.InvariantCulture) + ":" + procLow;
+                        SessionEntry existing;
+                        if (grouped.TryGetValue(key, out existing))
+                        {
+                            if (peak > existing.Peak) existing.Peak = peak;
+                            if (active) existing.Active = true;
+                            if (title.Length > existing.Title.Length) existing.Title = title;
+                        }
+                        else
+                        {
+                            SessionEntry entry = new SessionEntry();
+                            entry.Pid = rootPid;
+                            entry.Proc = procName;
+                            entry.Title = title;
+                            entry.Active = active;
+                            entry.Peak = peak;
+                            grouped[key] = entry;
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        if (ctrl != null)
+                        {
+                            try { Marshal.ReleaseComObject(ctrl); } catch { }
+                        }
+                    }
+                }
+
+                StringBuilder sb = new StringBuilder();
+                sb.Append("{\"type\":\"sessions\",\"apps\":[");
+                bool first = true;
+                foreach (SessionEntry e in grouped.Values)
+                {
+                    if (!first) sb.Append(",");
+                    first = false;
+                    string t = e.Title;
+                    if (string.IsNullOrWhiteSpace(t))
+                    {
+                        string bt;
+                        if (bestTitleByProc.TryGetValue(e.Proc.ToLowerInvariant(), out bt))
+                            t = bt;
+                    }
+                    double rPeak = Math.Round((double)e.Peak, 3);
+                    sb.Append("{\"pid\":");
+                    sb.Append(e.Pid.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(",\"proc\":\"");
+                    sb.Append(EscapeJson(e.Proc));
+                    sb.Append("\",\"title\":\"");
+                    sb.Append(EscapeJson(t));
+                    sb.Append("\",\"active\":");
+                    sb.Append(e.Active ? "true" : "false");
+                    sb.Append(",\"peak\":");
+                    sb.Append(rPeak.ToString("0.###", CultureInfo.InvariantCulture));
+                    sb.Append("}");
+                }
+                sb.Append("]}");
+                Console.Error.WriteLine(sb.ToString());
+                Console.Error.Flush();
+            }
+            catch { }
+            finally
+            {
+                if (se != null) { try { Marshal.ReleaseComObject(se); } catch { } }
+                if (mgr != null) { try { Marshal.ReleaseComObject(mgr); } catch { } }
+            }
+        }
 
         private static string EscapeJson(string s)
         {
@@ -231,11 +657,25 @@ namespace ResonixCapture
         [MTAThread]
         private static unsafe int Main(string[] args)
         {
+            int targetPid = 0;
+            for (int ai = 0; ai < args.Length - 1; ai++)
+            {
+                if (args[ai] == "--pid")
+                {
+                    int parsedPid = 0;
+                    if (int.TryParse(args[ai + 1], out parsedPid) && parsedPid > 0)
+                        targetPid = parsedPid;
+                }
+            }
+            int selfPid = 0;
+            try { selfPid = Process.GetCurrentProcess().Id; } catch { }
+
             IMMDeviceEnumerator enumerator = null;
             IMMDevice device = null;
             IAudioClient audioClient = null;
             IAudioCaptureClient captureClient = null;
             IntPtr pMixFormat = IntPtr.Zero;
+            IntPtr pCustomFormat = IntPtr.Zero;
             bool timerSet = false;
 
             try
@@ -255,16 +695,16 @@ namespace ResonixCapture
                 string deviceName = GetFriendlyName(device);
 
                 Guid iidClient = IID_IAudioClient;
-                object clientObj;
-                hr = device.Activate(ref iidClient, CLSCTX_ALL, IntPtr.Zero, out clientObj);
-                if (hr != 0 || clientObj == null)
+                object devClientObj;
+                hr = device.Activate(ref iidClient, CLSCTX_ALL, IntPtr.Zero, out devClientObj);
+                if (hr != 0 || devClientObj == null)
                 {
                     Console.Error.WriteLine("{\"error\":\"Activate IAudioClient failed\",\"hr\":\"0x" + hr.ToString("X8") + "\"}");
                     return 1;
                 }
-                audioClient = (IAudioClient)clientObj;
+                IAudioClient devAudioClient = (IAudioClient)devClientObj;
 
-                hr = audioClient.GetMixFormat(out pMixFormat);
+                hr = devAudioClient.GetMixFormat(out pMixFormat);
                 if (hr != 0 || pMixFormat == IntPtr.Zero)
                 {
                     Console.Error.WriteLine("{\"error\":\"GetMixFormat failed\",\"hr\":\"0x" + hr.ToString("X8") + "\"}");
@@ -308,20 +748,91 @@ namespace ResonixCapture
                 }
 
                 int idxFL, idxFR, idxFC, idxLFE, idxBL, idxBR, idxBC, idxSL, idxSR;
-                ResolveChannelIndices(
-                    channels, channelMask,
-                    out idxFL, out idxFR, out idxFC, out idxLFE,
-                    out idxBL, out idxBR, out idxBC, out idxSL, out idxSR
-                );
-                bool hasDiscreteRear = (channels >= 4) && (idxBL >= 0 || idxSL >= 0 || idxBC >= 0);
-                int outChannels = hasDiscreteRear ? 4 : 2;
-                int bytesPerFrameOut = outChannels * 4;
+                int outChannels;
+                int bytesPerFrameOut;
 
-                hr = audioClient.Initialize(0, AUDCLNT_STREAMFLAGS_LOOPBACK, 1000000, 0, pMixFormat, IntPtr.Zero);
-                if (hr != 0)
+                if (targetPid > 0)
                 {
-                    Console.Error.WriteLine("{\"error\":\"IAudioClient.Initialize failed\",\"hr\":\"0x" + hr.ToString("X8") + "\"}");
-                    return 1;
+                    try { Marshal.ReleaseComObject(devAudioClient); } catch { }
+                    devAudioClient = null;
+
+                    AUDIOCLIENT_ACTIVATION_PARAMS ap = new AUDIOCLIENT_ACTIVATION_PARAMS();
+                    ap.ActivationType = 1; // AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK
+                    ap.ProcessLoopbackParams.TargetProcessId = (uint)targetPid;
+                    ap.ProcessLoopbackParams.ProcessLoopbackMode = 0; // INCLUDE_TARGET_PROCESS_TREE
+
+                    IntPtr pAp = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(AUDIOCLIENT_ACTIVATION_PARAMS)));
+                    try
+                    {
+                        Marshal.StructureToPtr(ap, pAp, false);
+                        BLOB_PROPVARIANT pv = new BLOB_PROPVARIANT();
+                        pv.vt = 65; // VT_BLOB
+                        pv.cbSize = (uint)Marshal.SizeOf(typeof(AUDIOCLIENT_ACTIVATION_PARAMS));
+                        pv.pBlobData = pAp;
+
+                        LoopbackCompletionHandler handler = new LoopbackCompletionHandler();
+                        IActivateAudioInterfaceAsyncOperation op;
+                        hr = ActivateAudioInterfaceAsync("VAD\\Process_Loopback", ref iidClient, ref pv, handler, out op);
+                        if (hr != 0 || !handler.Done.Wait(3000) || handler.Hr != 0 || handler.InterfaceObj == null)
+                        {
+                            Console.Error.WriteLine("{\"error\":\"Process loopback failed\",\"pid\":" + targetPid + ",\"hr\":\"0x" + hr.ToString("X8") + "\"}");
+                            Console.Error.Flush();
+                            return 2;
+                        }
+                        audioClient = (IAudioClient)handler.InterfaceObj;
+                    }
+                    finally
+                    {
+                        Marshal.FreeHGlobal(pAp);
+                    }
+
+                    WAVEFORMATEX_RAW wfx = new WAVEFORMATEX_RAW();
+                    wfx.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
+                    wfx.nChannels = 2;
+                    wfx.nSamplesPerSec = sampleRate;
+                    wfx.wBitsPerSample = 32;
+                    wfx.nBlockAlign = 8;
+                    wfx.nAvgBytesPerSec = sampleRate * 8;
+                    wfx.cbSize = 0;
+                    pCustomFormat = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(WAVEFORMATEX_RAW)));
+                    Marshal.StructureToPtr(wfx, pCustomFormat, false);
+
+                    hr = audioClient.Initialize(0, AUDCLNT_STREAMFLAGS_LOOPBACK, 1000000, 0, pCustomFormat, IntPtr.Zero);
+                    if (hr != 0)
+                    {
+                        Console.Error.WriteLine("{\"error\":\"Process loopback failed\",\"pid\":" + targetPid + ",\"hr\":\"0x" + hr.ToString("X8") + "\"}");
+                        Console.Error.Flush();
+                        return 2;
+                    }
+
+                    channels = 2;
+                    blockAlign = 8;
+                    bitsPerSample = 32;
+                    isFloat = true;
+                    isPcm = false;
+                    idxFL = 0; idxFR = 1;
+                    idxFC = idxLFE = idxBL = idxBR = idxBC = idxSL = idxSR = -1;
+                    outChannels = 2;
+                    bytesPerFrameOut = 8;
+                }
+                else
+                {
+                    audioClient = devAudioClient;
+                    ResolveChannelIndices(
+                        channels, channelMask,
+                        out idxFL, out idxFR, out idxFC, out idxLFE,
+                        out idxBL, out idxBR, out idxBC, out idxSL, out idxSR
+                    );
+                    bool hasDiscreteRear = (channels >= 4) && (idxBL >= 0 || idxSL >= 0 || idxBC >= 0);
+                    outChannels = hasDiscreteRear ? 4 : 2;
+                    bytesPerFrameOut = outChannels * 4;
+
+                    hr = audioClient.Initialize(0, AUDCLNT_STREAMFLAGS_LOOPBACK, 1000000, 0, pMixFormat, IntPtr.Zero);
+                    if (hr != 0)
+                    {
+                        Console.Error.WriteLine("{\"error\":\"IAudioClient.Initialize failed\",\"hr\":\"0x" + hr.ToString("X8") + "\"}");
+                        return 1;
+                    }
                 }
 
                 Guid iidCapture = IID_IAudioCaptureClient;
@@ -349,9 +860,10 @@ namespace ResonixCapture
                     "\",\"sampleRate\":" + sampleRate +
                     ",\"channels\":" + outChannels +
                     ",\"sourceChannels\":" + channels +
-                    ",\"bitsPerSample\":32,\"format\":\"f32\"}"
+                    ",\"bitsPerSample\":32,\"format\":\"f32\",\"focusPid\":" + targetPid + "}"
                 );
                 Console.Error.Flush();
+                EmitSessions(device, selfPid);
 
                 Stream stdout = Console.OpenStandardOutput();
                 byte[] outBuf = new byte[4096 * bytesPerFrameOut];
@@ -365,6 +877,42 @@ namespace ResonixCapture
 
                 while (true)
                 {
+                    if (unchecked(Environment.TickCount - lastCheckTick) >= 1500)
+                    {
+                        lastCheckTick = Environment.TickCount;
+                        if (targetPid > 0)
+                        {
+                            try
+                            {
+                                Process tp = Process.GetProcessById(targetPid);
+                                if (tp.HasExited) return EXIT_DEVICE_CHANGED;
+                            }
+                            catch
+                            {
+                                return EXIT_DEVICE_CHANGED;
+                            }
+                        }
+                        IMMDevice currentDev = null;
+                        try
+                        {
+                            if (enumerator.GetDefaultAudioEndpoint(0, 0, out currentDev) == 0 && currentDev != null)
+                            {
+                                string currentId;
+                                if (currentDev.GetId(out currentId) == 0 && currentId != initialId)
+                                    return EXIT_DEVICE_CHANGED;
+                            }
+                        }
+                        catch { }
+                        finally
+                        {
+                            if (currentDev != null)
+                            {
+                                try { Marshal.ReleaseComObject(currentDev); } catch { }
+                            }
+                        }
+                        EmitSessions(device, selfPid);
+                    }
+
                     uint packetFrames;
                     hr = captureClient.GetNextPacketSize(out packetFrames);
                     if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
@@ -374,28 +922,6 @@ namespace ResonixCapture
 
                     if (packetFrames == 0)
                     {
-                        if (unchecked(Environment.TickCount - lastCheckTick) >= 1500)
-                        {
-                            lastCheckTick = Environment.TickCount;
-                            IMMDevice currentDev = null;
-                            try
-                            {
-                                if (enumerator.GetDefaultAudioEndpoint(0, 0, out currentDev) == 0 && currentDev != null)
-                                {
-                                    string currentId;
-                                    if (currentDev.GetId(out currentId) == 0 && currentId != initialId)
-                                        return EXIT_DEVICE_CHANGED;
-                                }
-                            }
-                            catch { }
-                            finally
-                            {
-                                if (currentDev != null)
-                                {
-                                    try { Marshal.ReleaseComObject(currentDev); } catch { }
-                                }
-                            }
-                        }
                         long nowTick = Stopwatch.GetTimestamp();
                         if ((nowTick - lastAudioTick) >= ticksPerMs * 25)
                         {
@@ -533,6 +1059,10 @@ namespace ResonixCapture
                 if (pMixFormat != IntPtr.Zero)
                 {
                     Marshal.FreeCoTaskMem(pMixFormat);
+                }
+                if (pCustomFormat != IntPtr.Zero)
+                {
+                    Marshal.FreeHGlobal(pCustomFormat);
                 }
             }
         }

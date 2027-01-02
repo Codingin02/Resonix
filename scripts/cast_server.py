@@ -24,7 +24,7 @@ import zlib
 from typing import Dict, List, Optional, Tuple
 
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-BUILD_TAG = "v4.1"
+BUILD_TAG = "v5.0"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -483,7 +483,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 <title>Resonix</title>
 <style>
   :root,
-  [data-theme="walnut"]{
+  html[data-theme="walnut"]{
     --bg-a:#261a12;--bg-b:#120d0a;
     --deck:#1a130e;--deck-2:#241a13;--wood-trim:#5c3d26;
     --line:rgba(207,211,217,0.14);--line-strong:rgba(199,146,86,0.52);
@@ -499,7 +499,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     --glass-ink:#f6f4ef;
     --room-bg:#120d09;--room-grid:rgba(218,212,204,0.19);
   }
-  [data-theme="mahogany"]{
+  html[data-theme="mahogany"]{
     --bg-a:#2c1714;--bg-b:#120908;
     --deck:#1c100e;--deck-2:#291613;--wood-trim:#6a3228;
     --line:rgba(218,205,198,0.14);--line-strong:rgba(206,142,96,0.52);
@@ -515,7 +515,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     --glass-ink:#f7efe9;
     --room-bg:#140a08;--room-grid:rgba(224,210,202,0.19);
   }
-  [data-theme="marantz"]{
+  html[data-theme="marantz"]{
     --bg-a:#d9cfc0;--bg-b:#bfb29e;
     --deck:#e8e1d5;--deck-2:#dcd3c3;--wood-trim:#5e3e27;
     --line:rgba(52,38,26,0.16);--line-strong:rgba(138,94,50,0.55);
@@ -531,7 +531,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     --glass-ink:#241a12;
     --room-bg:#d5cab8;--room-grid:rgba(52,38,26,0.22);
   }
-  [data-theme="graphite"]{
+  html[data-theme="graphite"]{
     --bg-a:#26282d;--bg-b:#111215;
     --deck:#17181b;--deck-2:#202226;--wood-trim:#6f4b30;
     --line:rgba(220,224,230,0.13);--line-strong:rgba(195,148,96,0.50);
@@ -612,49 +612,45 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .back-btn:active{transform:scale(0.94);border-color:var(--line-strong)}
   .sub-title{font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--silver-hi);flex:1}
 
-  .themes{display:flex;align-items:center;gap:5px;justify-content:center;margin-bottom:8px;flex-wrap:wrap}
-  .th-btn{
-    display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
-    border:1px solid var(--line);background:transparent;color:var(--muted);
-    font-size:10px;letter-spacing:.05em;cursor:pointer;transition:all .15s ease;
-  }
-  .th-btn.on{border-color:var(--line-strong);color:var(--ink);background:var(--chip)}
-  .swatch{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,0.28)}
+  .swatch{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);flex-shrink:0}
 
-  /* Hero Zone: Compact Corner Pop-ups + Radial Spectrum + Zoomed Logo + Vertical Level Rail */
-  .hero-zone{position:relative;margin:2px 0 10px;z-index:10}
-  .corner-bar{display:flex;justify-content:flex-start;position:relative;z-index:25}
+  /* Hero Zone: 4 Symmetrical Clean Corner Pop-ups (Zero Dots) + Radial Spectrum + Logo + Level Rail */
+  .hero-zone{position:relative;margin:4px 0 10px;z-index:10}
+  .corner-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;position:relative;z-index:25}
   .corner-bar.has-open{z-index:80}
-  .corner-bar.top{margin-bottom:-12px}
-  .corner-bar.bot{margin-top:-12px}
+  .corner-bar.top{margin-bottom:4px}
+  .corner-bar.bot{margin-top:4px}
+  .corner-slot{position:relative;display:flex}
   .corner-pill{
-    display:inline-flex;align-items:center;gap:6px;
-    padding:5px 10px 5px 9px;border-radius:999px;
+    display:inline-flex;align-items:center;gap:5px;
+    padding:5px 10px;border-radius:999px;max-width:162px;
     background:var(--glass-bg);border:1px solid var(--glass-edge);
-    color:var(--glass-ink);font-size:10.5px;font-weight:600;letter-spacing:.04em;
+    color:var(--glass-ink);font-size:10.5px;font-weight:600;letter-spacing:.03em;
     box-shadow:0 3px 10px rgba(0,0,0,0.28),inset 0 1px 0 rgba(255,255,255,0.26);
-    cursor:pointer;white-space:nowrap;
+    cursor:pointer;white-space:nowrap;overflow:hidden;
     transition:border-color .15s ease,transform .12s ease,background .15s ease;
   }
+  .corner-pill > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .corner-pill:active{transform:scale(0.95);border-color:var(--line-strong)}
   .corner-pill.open{border-color:var(--line-strong);background:var(--deck-2)}
-  .cp-dot{width:6px;height:6px;border-radius:50%;background:var(--bronze);flex-shrink:0}
-  .cp-dot.live{background:var(--live);box-shadow:0 0 6px var(--live)}
   .cp-chev{opacity:0.78;transition:transform .16s ease;flex-shrink:0}
   .corner-pill.open .cp-chev{transform:rotate(180deg)}
 
   .pop-menu{
     display:none;position:absolute;left:0;z-index:60;
     padding:10px;border-radius:16px;
-    background:rgba(26,19,14,0.92);
+    background:rgba(26,19,14,0.95);
     border:1px solid var(--line-strong);
-    box-shadow:0 18px 40px rgba(0,0,0,0.58),inset 0 1px 0 rgba(255,255,255,0.18);
+    box-shadow:0 18px 40px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.18);
   }
-  [data-theme="mahogany"] .pop-menu{background:rgba(28,16,14,0.92)}
-  [data-theme="graphite"] .pop-menu{background:rgba(23,24,27,0.92)}
-  [data-theme="marantz"] .pop-menu{background:rgba(232,225,213,0.94)}
+  html[data-theme="mahogany"] .pop-menu{background:rgba(28,16,14,0.95)}
+  html[data-theme="graphite"] .pop-menu{background:rgba(23,24,27,0.95)}
+  html[data-theme="marantz"] .pop-menu{background:rgba(232,225,213,0.96)}
   .pop-menu.pop-down{top:calc(100% + 6px);width:252px}
-  .pop-menu.pop-up{bottom:calc(100% + 6px);width:266px}
+  .pop-menu.pop-up{bottom:calc(100% + 6px);width:274px}
+  .pop-menu.pop-right{left:auto;right:0}
+  .pop-menu.pop-theme{width:206px}
+  .pop-menu.pop-src{width:280px;max-height:300px;overflow-y:auto}
   .pop-menu.open{
     display:block;
     -webkit-backdrop-filter:blur(12px) saturate(1.3);
@@ -669,7 +665,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     padding:0 4px 7px;margin-bottom:6px;border-bottom:1px solid var(--line);
     font-size:10px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted);
   }
-  .pop-badge{color:var(--silver-hi);font-weight:600;letter-spacing:.03em;text-transform:none;font-variant-numeric:tabular-nums}
+  .pop-badge{color:var(--silver-hi);font-weight:600;letter-spacing:.03em;text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap}
   .pop-badge.locked{color:var(--bronze)}
 
   .pop-opt{
@@ -683,16 +679,22 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     border-color:var(--line-strong);
     background:linear-gradient(180deg,rgba(199,146,86,0.28),rgba(199,146,86,0.12));
   }
-  .pop-opt.dim{opacity:0.58}
+  .pop-opt.dim{opacity:0.55}
   .pop-opt:active{transform:scale(0.985)}
-  .pop-opt-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
-  .pop-opt-title{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--silver-hi)}
-  .pop-opt-sub{font-size:10px;color:var(--muted);line-height:1.25}
+  .pop-opt-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .pop-opt-title{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--silver-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pop-opt-sub{font-size:10px;color:var(--muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pop-tag{
+    font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted);white-space:nowrap;flex-shrink:0;
+  }
+  .pop-tag.hires{border-color:var(--line-strong);color:var(--bronze)}
+  .pop-tag.cd{border-color:rgba(111,168,122,0.5);color:var(--live)}
   .pop-check{
     width:8px;height:8px;border-radius:50%;border:1.5px solid var(--line);
     background:transparent;flex-shrink:0;
   }
-  .pop-opt.on .pop-check{border-color:var(--bronze);background:var(--bronze);box-shadow:0 0 6px rgba(199,146,86,0.65)}
+  .pop-opt.on .pop-check{border-color:var(--bronze);background:var(--bronze)}
   .pop-sep{height:1px;background:var(--line);margin:6px 0}
   .pop-surr-btn{
     width:100%;display:flex;align-items:center;gap:9px;text-align:left;
@@ -707,7 +709,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   .hero-stage{
     display:flex;align-items:center;justify-content:center;gap:10px;
-    margin:0 auto;
+    padding:0 2px;margin:2px auto;
     contain:layout style;
   }
   .dial-wrap{
@@ -762,7 +764,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   .vol-rail.muted .vol-fill{opacity:0.22}
   .vol-unity{
-    position:absolute;left:6px;right:6px;bottom:66.67%;height:1px;
+    position:absolute;left:6px;right:6px;bottom:calc(6px + (100% - 12px) * 0.6667);height:1px;
     background:var(--line-strong);opacity:.65;pointer-events:none;z-index:2;
   }
   .vol-handle{
@@ -867,6 +869,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .glass-opt.on{color:var(--glass-ink)}
   .glass-opt.hover{color:var(--silver-hi);transform:scale(1.07)}
   .glass-opt.dim{opacity:0.52}
+  .glass-opt.locked{opacity:0.30;filter:grayscale(0.5);text-decoration:line-through;text-decoration-color:rgba(207,211,217,0.45)}
+  .q-note{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.3;min-height:13px}
+  .q-note.warn{color:var(--bronze)}
   .lock-ico{width:10px;height:10px;opacity:0.85;flex-shrink:0}
 
   /* Navigation Row Card (Ruang 3D -> #surround) */
@@ -910,10 +915,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .eq-wrap{position:relative;padding:2px 0 4px}
   .eq-inner{position:relative;display:grid;grid-template-columns:repeat(8,1fr);width:100%}
   .eq-curve{
-    position:absolute;left:0;right:0;top:18px;width:100%;height:118px;
+    position:absolute;left:0;right:0;top:17px;width:100%;height:152px;
     pointer-events:none;z-index:1;
   }
-  .eq-wrap.tall .eq-curve{height:146px}
+  .eq-wrap.tall .eq-curve{height:176px}
   .eq-band{display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;z-index:2;min-width:0}
   .eq-db{
     font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums;
@@ -923,14 +928,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .eq-band.armed .eq-db{color:var(--bronze);transform:scale(1.18);font-weight:700}
 
   .eq-track{
-    position:relative;width:30px;height:118px;
+    position:relative;width:30px;height:152px;
     display:flex;align-items:center;justify-content:center;
     touch-action:pan-y;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:ns-resize;
   }
-  .eq-wrap.tall .eq-track{height:146px}
+  .eq-wrap.tall .eq-track{height:176px}
   .eq-rail{
-    position:absolute;left:50%;top:10px;bottom:10px;width:4px;
+    position:absolute;left:50%;top:12px;bottom:12px;width:4px;
     transform:translateX(-50%);border-radius:999px;
     background:var(--fader-track);border:1px solid var(--line);pointer-events:none;
   }
@@ -1016,7 +1021,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
     padding:18px;text-align:center;z-index:4;
   }
-  [data-theme="marantz"] .room-lock-ov{background:rgba(220,211,195,0.34)}
+  html[data-theme="marantz"] .room-lock-ov{background:rgba(220,211,195,0.34)}
   .room-lock-ov.hidden{display:none}
   .lock-badge{
     display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;
@@ -1066,14 +1071,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);
     contain:layout style;
   }
-  .foot-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-  .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:276px}
-  .copy-btn{
-    padding:3px 9px;border-radius:7px;border:1px solid var(--line);
-    background:var(--fader-track);color:var(--bronze);font-size:10px;font-weight:600;
-    cursor:pointer;letter-spacing:.03em;white-space:nowrap;
-  }
-  .copy-btn:active{border-color:var(--line-strong);transform:scale(0.96)}
+  .foot-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .foot-row span:first-child{flex-shrink:0}
+  .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:254px}
+  .foot-row span.honest-lossy{color:var(--muted)}
+  .foot-row span.honest-hires{color:var(--bronze)}
+  .foot-row span.honest-cd{color:var(--live)}
 </style>
 </head>
 <body>
@@ -1092,60 +1095,80 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       </div>
     </header>
 
-    <nav class="themes sans" aria-label="Gaya">
-      <button class="th-btn on" data-theme="walnut"><span class="swatch" style="background:linear-gradient(135deg,#6f482c,#c79256)"></span>Walnut</button>
-      <button class="th-btn" data-theme="mahogany"><span class="swatch" style="background:linear-gradient(135deg,#6a2d24,#ce8e60)"></span>Mahogany</button>
-      <button class="th-btn" data-theme="marantz"><span class="swatch" style="background:linear-gradient(135deg,#e8e1d5,#5e3e27)"></span>Marantz</button>
-      <button class="th-btn" data-theme="graphite"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span>Graphite</button>
-    </nav>
-
     <section class="hero-zone" aria-label="Spektrum, kontrol sudut, dan daya">
       <div class="corner-bar top">
-        <button id="modePopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
-          <span id="modePopDot" class="cp-dot"></span>
-          <span id="modePopLbl">Stereo</span>
-          <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div id="modePopMenu" class="pop-menu pop-down sans" role="menu" aria-label="Mode suara">
-          <div class="pop-head"><span>Mode Suara</span><span id="modeMeta" class="pop-badge locked">0/2 HP</span></div>
-          <button class="pop-opt" type="button" data-mode="mono">
-            <span class="pop-opt-txt">
-              <span class="pop-opt-title">Mono</span>
-              <span class="pop-opt-sub">Gabung L+R &middot; 1 kanal</span>
-            </span>
-            <span class="pop-check"></span>
+        <div class="corner-slot">
+          <button id="modePopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
+            <span id="modePopLbl">Stereo</span>
+            <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
-          <button class="pop-opt on" type="button" data-mode="stereo">
-            <span class="pop-opt-txt">
-              <span class="pop-opt-title">Stereo</span>
-              <span class="pop-opt-sub">Kanan &amp; kiri normal</span>
-            </span>
-            <span class="pop-check"></span>
-          </button>
-          <button id="surrOpt" class="pop-opt dim" type="button" data-mode="surround">
-            <span class="pop-opt-txt">
-              <span class="pop-opt-title">
-                <svg id="surrLockIco" class="lock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                <span>Surround</span>
+          <div id="modePopMenu" class="pop-menu pop-down sans" role="menu" aria-label="Mode suara">
+            <div class="pop-head"><span>Mode Suara</span><span id="modeMeta" class="pop-badge locked">0/2 HP</span></div>
+            <button class="pop-opt" type="button" data-mode="mono">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">Mono</span>
+                <span class="pop-opt-sub">Gabung L+R &middot; 1 kanal</span>
               </span>
-              <span class="pop-opt-sub">3D multi-HP (min. 2 device)</span>
-            </span>
-            <span class="pop-check"></span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt on" type="button" data-mode="stereo">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">Stereo</span>
+                <span class="pop-opt-sub">Kanan &amp; kiri normal</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <button id="surrOpt" class="pop-opt dim" type="button" data-mode="surround">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">
+                  <svg id="surrLockIco" class="lock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span>Surround</span>
+                </span>
+                <span class="pop-opt-sub">3D multi-HP (min. 2 device)</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <div class="pop-sep"></div>
+            <button id="openSurrBtn" class="pop-surr-btn" type="button">
+              <div class="mini-quad" id="miniQuad">
+                <span class="mq-dot"></span><span class="mq-dot"></span>
+                <span class="mq-dot"></span><span class="mq-dot"></span>
+              </div>
+              <div class="nav-meta">
+                <div class="nav-title" style="font-size:11px">Atur Ruang 3D</div>
+                <div id="surrCardSub" class="nav-sub" style="font-size:10px">Terkunci &middot; 0/2 HP</div>
+              </div>
+              <span class="chev-plain">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="corner-slot">
+          <button id="themePopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
+            <span>Tema</span>
+            <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
-          <div class="pop-sep"></div>
-          <button id="openSurrBtn" class="pop-surr-btn" type="button">
-            <div class="mini-quad" id="miniQuad">
-              <span class="mq-dot"></span><span class="mq-dot"></span>
-              <span class="mq-dot"></span><span class="mq-dot"></span>
-            </div>
-            <div class="nav-meta">
-              <div class="nav-title" style="font-size:11px">Atur Ruang 3D</div>
-              <div id="surrCardSub" class="nav-sub" style="font-size:10px">Terkunci &middot; 0/2 HP</div>
-            </div>
-            <span class="chev-plain">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </span>
-          </button>
+          <div id="themePopMenu" class="pop-menu pop-down pop-right pop-theme sans" role="menu" aria-label="Pilih tema">
+            <div class="pop-head"><span>Tema</span><span id="themePopCur" class="pop-badge">Walnut</span></div>
+            <button class="pop-opt on th-opt" type="button" data-theme="walnut">
+              <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#6f482c,#c79256)"></span><span class="pop-opt-title">Walnut</span></span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt th-opt" type="button" data-theme="mahogany">
+              <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#6a2d24,#ce8e60)"></span><span class="pop-opt-title">Mahogany</span></span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt th-opt" type="button" data-theme="marantz">
+              <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#e8e1d5,#5e3e27)"></span><span class="pop-opt-title">Marantz</span></span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt th-opt" type="button" data-theme="graphite">
+              <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span><span class="pop-opt-title">Graphite</span></span>
+              <span class="pop-check"></span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1171,41 +1194,53 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       </section>
 
       <div class="corner-bar bot">
-        <button id="enginePopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
-          <span id="enginePopDot" class="cp-dot"></span>
-          <span id="enginePopLbl">WebRTC</span>
-          <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
-        </button>
-        <div id="enginePopMenu" class="pop-menu pop-up sans" role="menu" aria-label="Mesin audio">
-          <div class="pop-head"><span>Mesin Audio</span><span id="enginePopRate" class="pop-badge">UDP</span></div>
-          <button class="pop-opt on" type="button" data-engine="webrtc">
-            <span class="pop-opt-txt">
-              <span class="pop-opt-title">WebRTC</span>
-              <span class="pop-opt-sub">Opus 510 kbps &middot; UDP tercepat (30&ndash;70 ms)</span>
-            </span>
-            <span class="pop-check"></span>
+        <div class="corner-slot">
+          <button id="enginePopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
+            <span id="enginePopLbl">Sync</span>
+            <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
           </button>
-          <button class="pop-opt" type="button" data-engine="native">
-            <span class="pop-opt-txt">
-              <span class="pop-opt-title">Native</span>
-              <span class="pop-opt-sub">FLAC / ALAC / AAC &middot; Dekoder bawaan HP</span>
-            </span>
-            <span class="pop-check"></span>
+          <div id="enginePopMenu" class="pop-menu pop-up sans" role="menu" aria-label="Mesin audio">
+            <div class="pop-head"><span>Mesin Audio</span><span id="enginePopRate" class="pop-badge">PCM</span></div>
+            <button class="pop-opt on" type="button" data-engine="sync">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">Sync</span>
+                <span class="pop-opt-sub">PCM mentah 16/32-bit &middot; Paling jernih &amp; 3D</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt" type="button" data-engine="native">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">Native</span>
+                <span class="pop-opt-sub">FLAC / ALAC / AAC &middot; Dekoder bawaan HP</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt" type="button" data-engine="webrtc">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">WebRTC</span>
+                <span class="pop-opt-sub">Opus 510k kompresi UDP &middot; Delay 30&ndash;70 ms</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="corner-slot">
+          <button id="srcPopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
+            <span id="srcPopLbl">Semua App</span>
+            <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
           </button>
-          <button class="pop-opt" type="button" data-engine="sync">
-            <span class="pop-opt-txt">
-              <span class="pop-opt-title">Sync</span>
-              <span class="pop-opt-sub">PCM 32-bit &middot; Khusus Surround 3D &amp; presisi</span>
-            </span>
-            <span class="pop-check"></span>
-          </button>
+          <div id="srcPopMenu" class="pop-menu pop-up pop-right pop-src sans" role="menu" aria-label="Fokus aplikasi">
+            <div class="pop-head"><span>Fokus Aplikasi</span><span id="srcPopRate" class="pop-badge">48.0 kHz</span></div>
+            <div id="srcPopList"></div>
+          </div>
         </div>
       </div>
     </section>
 
     <div class="ctrl-box sans">
       <div class="ctrl-top">
-        <span class="ctrl-label">Stabilitas / Buffer</span>
+        <span class="ctrl-label">Buffer</span>
         <span class="ctrl-read"><span id="delayMs">140</span> ms<span id="delayTier" class="acc">&middot; Seimbang</span><span id="liveBuf" class="live-buf"></span></span>
       </div>
       <input id="delaySlider" class="hifi" type="range" min="20" max="240" step="5" value="140">
@@ -1218,19 +1253,20 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div class="glass-block">
         <div class="glass-head">
           <span class="glass-title">Kualitas</span>
-          <span id="qSpec" class="glass-spec">48.0 kHz &middot; Opus &middot; 510 kbps</span>
+          <span id="qSpec" class="glass-spec">48.0 kHz &middot; PCM 16-bit</span>
         </div>
         <div id="qSeg" class="glass-seg cols-4" style="--seg-count:4" role="radiogroup" aria-label="Kualitas audio">
           <div class="glass-thumb"></div>
           <span class="glass-opt" data-q="low">Low</span>
           <span class="glass-opt" data-q="std">Std</span>
-          <span class="glass-opt" data-q="cd">CD</span>
-          <span class="glass-opt on" data-q="hires">Hi-Res</span>
+          <span class="glass-opt on" data-q="cd">CD</span>
+          <span class="glass-opt locked" data-q="hires">Hi-Res</span>
         </div>
+        <div id="qLockNote" class="q-note">Menunggu deteksi sumber aplikasi...</div>
       </div>
     </div>
 
-    <!-- Compact 8-Band Hold-Slide Equalizer Card (Arrow opens #eq Presets Page) -->
+    <!-- Taller 8-Band Hold-Slide Equalizer Card (Arrow opens #eq Presets Page) -->
     <div class="ctrl-box sans">
       <div class="eq-head">
         <span class="ctrl-label" style="font-size:11px">Equalizer</span>
@@ -1244,17 +1280,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       </div>
       <div class="eq-wrap">
         <div id="eqInnerHome" class="eq-inner">
-          <svg id="eqCurveHome" class="eq-curve" viewBox="0 0 384 118" preserveAspectRatio="none"></svg>
+          <svg id="eqCurveHome" class="eq-curve" viewBox="0 0 384 152" preserveAspectRatio="none"></svg>
         </div>
       </div>
     </div>
 
     <footer class="foot sans">
-      <div class="foot-row"><span>Sumber</span><span id="devName">Menunggu koneksi</span></div>
-      <div class="foot-row"><span>Format</span><span id="fmtInfo">Hi-Res &middot; 48.0 kHz &middot; Lossless</span></div>
-      <div class="foot-row"><span>Perangkat</span><span id="listenerCnt">-</span></div>
-      <div class="foot-row"><span>Player Luar</span><button id="copyStreamBtn" class="copy-btn" type="button">Salin URL</button></div>
-      <div class="foot-row"><span>Versi</span><span>Resonix v4.1</span></div>
+      <div class="foot-row"><span>Asal</span><span id="srcAppInfo">Semua Aplikasi</span></div>
+      <div class="foot-row"><span>Sumber Asli</span><span id="srcCodecInfo">Menunggu audio...</span></div>
+      <div class="foot-row"><span>Output PC</span><span id="devName">Menunggu koneksi</span></div>
+      <div class="foot-row"><span>Kirim ke HP</span><span id="fmtInfo">Sync &middot; 48.0 kHz &middot; 16-bit</span></div>
+      <div class="foot-row"><span>Jalur</span><span id="connInfo">Wi-Fi / LAN</span></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v5.0</span></div>
     </footer>
   </section>
 
@@ -1271,7 +1308,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     <div class="ctrl-box">
       <div class="eq-wrap tall">
         <div id="eqInnerPage" class="eq-inner">
-          <svg id="eqCurvePage" class="eq-curve" viewBox="0 0 384 146" preserveAspectRatio="none"></svg>
+          <svg id="eqCurvePage" class="eq-curve" viewBox="0 0 384 176" preserveAspectRatio="none"></svg>
         </div>
       </div>
     </div>
@@ -1406,20 +1443,28 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const devName = document.getElementById('devName');
   const fmtInfo = document.getElementById('fmtInfo');
   const qSpec = document.getElementById('qSpec');
+  const qLockNote = document.getElementById('qLockNote');
+  const srcAppInfo = document.getElementById('srcAppInfo');
+  const srcCodecInfo = document.getElementById('srcCodecInfo');
+  const connInfo = document.getElementById('connInfo');
   const modePopBtn = document.getElementById('modePopBtn');
   const modePopMenu = document.getElementById('modePopMenu');
   const modePopLbl = document.getElementById('modePopLbl');
-  const modePopDot = document.getElementById('modePopDot');
+  const themePopBtn = document.getElementById('themePopBtn');
+  const themePopMenu = document.getElementById('themePopMenu');
+  const themePopCur = document.getElementById('themePopCur');
   const enginePopBtn = document.getElementById('enginePopBtn');
   const enginePopMenu = document.getElementById('enginePopMenu');
   const enginePopLbl = document.getElementById('enginePopLbl');
-  const enginePopDot = document.getElementById('enginePopDot');
   const enginePopRate = document.getElementById('enginePopRate');
-  const copyStreamBtn = document.getElementById('copyStreamBtn');
+  const srcPopBtn = document.getElementById('srcPopBtn');
+  const srcPopMenu = document.getElementById('srcPopMenu');
+  const srcPopLbl = document.getElementById('srcPopLbl');
+  const srcPopRate = document.getElementById('srcPopRate');
+  const srcPopList = document.getElementById('srcPopList');
   const modeMeta = document.getElementById('modeMeta');
   const surrOpt = document.getElementById('surrOpt');
   const surrLockIco = document.getElementById('surrLockIco');
-  const listenerCnt = document.getElementById('listenerCnt');
   const delaySlider = document.getElementById('delaySlider');
   const delayMsEl = document.getElementById('delayMs');
   const delayTierEl = document.getElementById('delayTier');
@@ -1472,7 +1517,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let muted = false;
   let volumePct = 100;
   let lastVolume = 100;
-  let engine = SERVER_HAS_WEBRTC ? 'webrtc' : (SERVER_HAS_FFMPEG ? 'native' : 'sync');
+  let engine = 'sync';
+  let focusPid = 0;
+  let sourceApps = [];
+  let activeSource = { name: 'Semua Aplikasi', title: '', codec: 'Menunggu audio...', short: 'Standby', tier: 'lossy', focused: false };
   let rtcPc = null;
   let rtcSourceNode = null;
   let rtcAudioViaWebAudio = false;
@@ -1490,7 +1538,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let nativeLiveBps = 0;
   let nativeFallbackUsed = false;
   let switchingEngine = false;
-  let quality = 'hires';
+  let quality = 'cd';
   let roomMode = 'stereo';
   let myClientId = 0;
   let roomDevices = [];
@@ -1567,20 +1615,26 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   // ---- Multi-view hash router ----
   function closePopMenus() {
-    if (modePopMenu) { modePopMenu.classList.remove('open'); if (modePopMenu.parentElement) modePopMenu.parentElement.classList.remove('has-open'); }
-    if (modePopBtn) { modePopBtn.classList.remove('open'); modePopBtn.setAttribute('aria-expanded', 'false'); }
-    if (enginePopMenu) { enginePopMenu.classList.remove('open'); if (enginePopMenu.parentElement) enginePopMenu.parentElement.classList.remove('has-open'); }
-    if (enginePopBtn) { enginePopBtn.classList.remove('open'); enginePopBtn.setAttribute('aria-expanded', 'false'); }
+    [[modePopMenu, modePopBtn], [themePopMenu, themePopBtn], [enginePopMenu, enginePopBtn], [srcPopMenu, srcPopBtn]].forEach(([menu, btn]) => {
+      if (menu) { menu.classList.remove('open'); if (menu.closest('.corner-bar')) menu.closest('.corner-bar').classList.remove('has-open'); }
+      if (btn) { btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+    });
   }
   function togglePopMenu(which) {
-    const isMode = (which === 'mode');
-    const targetMenu = isMode ? modePopMenu : enginePopMenu;
-    const targetBtn = isMode ? modePopBtn : enginePopBtn;
+    const map = {
+      mode:   [modePopMenu, modePopBtn],
+      theme:  [themePopMenu, themePopBtn],
+      engine: [enginePopMenu, enginePopBtn],
+      src:    [srcPopMenu, srcPopBtn],
+    };
+    const pair = map[which];
+    if (!pair || !pair[0] || !pair[1]) return;
+    const [targetMenu, targetBtn] = pair;
     const willOpen = !targetMenu.classList.contains('open');
     closePopMenus();
     if (willOpen) {
       targetMenu.classList.add('open');
-      if (targetMenu.parentElement) targetMenu.parentElement.classList.add('has-open');
+      if (targetMenu.closest('.corner-bar')) targetMenu.closest('.corner-bar').classList.add('has-open');
       targetBtn.classList.add('open');
       targetBtn.setAttribute('aria-expanded', 'true');
       vibe(6);
@@ -1669,9 +1723,11 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function applyTheme(name) {
     const allowed = ['walnut', 'mahogany', 'marantz', 'graphite'];
+    const labels = { walnut: 'Walnut', mahogany: 'Mahogany', marantz: 'Marantz', graphite: 'Graphite' };
     const th = allowed.includes(name) ? name : 'walnut';
     root.setAttribute('data-theme', th);
-    document.querySelectorAll('.th-btn').forEach(b => b.classList.toggle('on', b.dataset.theme === th));
+    document.querySelectorAll('.th-opt').forEach(b => b.classList.toggle('on', b.dataset.theme === th));
+    if (themePopCur) themePopCur.textContent = labels[th] || 'Walnut';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', th === 'marantz' ? '#d9cfc0' : th === 'mahogany' ? '#1c100e' : th === 'graphite' ? '#17181b' : '#17110d');
     try { localStorage.setItem('resonix_theme', th); } catch (_) {}
@@ -1722,8 +1778,157 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function updateEngineUI() {
     const engNames = { webrtc: 'WebRTC', native: 'Native', sync: 'Sync' };
     if (enginePopLbl) enginePopLbl.textContent = engNames[engine] || 'Sync';
-    if (enginePopDot) enginePopDot.classList.toggle('live', running);
     document.querySelectorAll('[data-engine]').forEach(el => el.classList.toggle('on', el.dataset.engine === engine));
+  }
+
+  function getQualityPolicy() {
+    const tier = (activeSource && activeSource.tier) ? activeSource.tier : 'lossy';
+    const srcLabel = (activeSource && activeSource.name) ? activeSource.name : 'Sumber';
+    const srcShort = (activeSource && activeSource.short) ? activeSource.short : 'Lossy';
+    if (engine === 'webrtc') {
+      return {
+        allowed: { low: false, std: true, cd: false, hires: false },
+        fallback: 'std',
+        warn: true,
+        reason: 'WebRTC tetap Opus 510 kbps (kompresi UDP) · kualitas tidak dapat digeser',
+      };
+    }
+    if (engine === 'native') {
+      if (isIOS) {
+        const allowHr = (tier === 'hires');
+        return {
+          allowed: { low: true, std: true, cd: false, hires: allowHr },
+          fallback: allowHr ? 'hires' : 'std',
+          warn: !allowHr,
+          reason: allowHr
+            ? ('Sumber ' + srcLabel + ' (' + srcShort + ') · ALAC 24-bit terbuka')
+            : ('iOS Native + ' + srcLabel + ' (' + srcShort + ') · CD/Hi-Res terkunci (bukan FLAC/ALAC asli)'),
+        };
+      }
+      const allowCd = (tier !== 'lossy');
+      const allowHr = (tier === 'hires');
+      return {
+        allowed: { low: true, std: true, cd: allowCd, hires: allowHr },
+        fallback: allowHr ? 'hires' : (allowCd ? 'cd' : 'std'),
+        warn: !allowHr,
+        reason: allowHr
+          ? ('Sumber ' + srcLabel + ' (' + srcShort + ') · semua tier terbuka')
+          : (allowCd
+            ? ('Sumber ' + srcLabel + ' (' + srcShort + ') · Hi-Res terkunci (maks CD Lossless)')
+            : ('Sumber ' + srcLabel + ' (' + srcShort + ') · FLAC CD/Hi-Res terkunci (bukan sumber lossless)')),
+      };
+    }
+    const allowHr = (tier === 'hires');
+    return {
+      allowed: { low: true, std: true, cd: true, hires: allowHr },
+      fallback: allowHr ? 'hires' : 'cd',
+      warn: !allowHr,
+      reason: allowHr
+        ? ('Sumber ' + srcLabel + ' (' + srcShort + ') · PCM 32-bit Hi-Res terbuka')
+        : ('Sumber ' + srcLabel + ' (' + srcShort + ') · Hi-Res terkunci (maks PCM 16-bit)'),
+    };
+  }
+
+  function isQualityAllowed(q) {
+    const p = getQualityPolicy();
+    return !!p.allowed[q];
+  }
+
+  function enforceQualityPolicy() {
+    const p = getQualityPolicy();
+    document.querySelectorAll('#qSeg [data-q]').forEach(el => {
+      const ok = !!p.allowed[el.dataset.q];
+      el.classList.toggle('locked', !ok);
+    });
+    if (qLockNote) {
+      qLockNote.textContent = p.reason;
+      qLockNote.classList.toggle('warn', !!p.warn);
+    }
+    if (!p.allowed[quality]) {
+      quality = p.fallback;
+      nativeFallbackUsed = false;
+      document.querySelectorAll('#qSeg [data-q]').forEach(el => el.classList.toggle('on', el.dataset.q === quality));
+      if (qGlassCtrl) qGlassCtrl.sync(true);
+      applyLimiterForQuality();
+      sendTune();
+      if (running && engine === 'native') {
+        switchingEngine = true;
+        startNativeStream(false);
+        setTimeout(() => { switchingEngine = false; }, 120);
+      }
+    }
+    updateFormatLabel();
+  }
+
+  function renderConnInfo() {
+    if (!connInfo) return;
+    const isUsb = (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
+    const base = isUsb ? 'Kabel USB (ADB)' : 'Wi-Fi / LAN';
+    const cnt = roomDevices.length;
+    connInfo.textContent = cnt > 0 ? (base + ' · ' + cnt + ' HP') : base;
+  }
+
+  function renderSourcesUI() {
+    const srKhz = (sampleRate / 1000).toFixed(1) + ' kHz';
+    if (srcPopRate) srcPopRate.textContent = srKhz;
+    const focusedApp = focusPid > 0 ? sourceApps.find(a => a.pid === focusPid) : null;
+    if (srcPopLbl) {
+      srcPopLbl.textContent = focusedApp ? focusedApp.proc : 'Semua App';
+    }
+    if (srcAppInfo) {
+      const nm = (activeSource && activeSource.name) ? activeSource.name : 'Semua Aplikasi';
+      const ttl = (activeSource && activeSource.title) ? (' · ' + activeSource.title) : '';
+      srcAppInfo.textContent = nm + ttl;
+    }
+    if (srcCodecInfo) {
+      const tier = (activeSource && activeSource.tier) ? activeSource.tier : 'lossy';
+      srcCodecInfo.textContent = (activeSource && activeSource.codec) ? activeSource.codec : 'Menunggu audio...';
+      srcCodecInfo.className = tier === 'hires' ? 'honest-hires' : (tier === 'cd_lossless' ? 'honest-cd' : 'honest-lossy');
+    }
+    if (srcPopList) {
+      srcPopList.innerHTML = '';
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'pop-opt' + (focusPid === 0 ? ' on' : '');
+      allBtn.innerHTML =
+        '<span class="pop-opt-txt"><span class="pop-opt-title">Semua Aplikasi</span>' +
+        '<span class="pop-opt-sub">Campur seluruh suara laptop</span></span>' +
+        '<span class="pop-check"></span>';
+      allBtn.addEventListener('click', () => {
+        focusPid = 0;
+        wsSend({ type: 'set_focus', pid: 0 });
+        closePopMenus();
+      });
+      srcPopList.appendChild(allBtn);
+
+      if (!sourceApps.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-note';
+        empty.style.padding = '8px 6px 2px';
+        empty.textContent = 'Belum ada aplikasi bersuara terdeteksi.';
+        srcPopList.appendChild(empty);
+      } else {
+        sourceApps.forEach(app => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'pop-opt' + (focusPid === app.pid ? ' on' : '');
+          const tagCls = app.tier === 'hires' ? 'hires' : (app.tier === 'cd_lossless' ? 'cd' : '');
+          const subTxt = (app.title ? app.title + ' · ' : '') + (app.active ? 'Aktif' : 'Diam');
+          b.innerHTML =
+            '<span class="pop-opt-txt"><span class="pop-opt-title">' + escapeHtml(app.proc) + '</span>' +
+            '<span class="pop-opt-sub">' + escapeHtml(subTxt) + '</span></span>' +
+            '<span class="pop-tag ' + tagCls + '">' + escapeHtml(app.short || 'Lossy') + '</span>';
+          b.addEventListener('click', () => {
+            focusPid = app.pid;
+            wsSend({ type: 'set_focus', pid: app.pid });
+            closePopMenus();
+          });
+          srcPopList.appendChild(b);
+        });
+      }
+    }
+    enforceQualityPolicy();
+    renderConnInfo();
   }
 
   function updateFormatLabel() {
@@ -1842,7 +2047,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (engine !== 'sync' && roomMode === 'surround') {
       wsSend({ type: 'set_mode', mode: 'stereo' });
     }
-    updateFormatLabel();
+    try { localStorage.setItem('resonix_engine_v50', engine); } catch (_) {}
+    enforceQualityPolicy();
     sendTune();
     if (running) {
       switchingEngine = true;
@@ -1870,7 +2076,15 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function applyQuality(q) {
     q = LEGACY_Q[q] || q;
-    if (!QUALITY_INFO[q]) q = 'hires';
+    if (!QUALITY_INFO[q]) q = 'cd';
+    if (!isQualityAllowed(q)) {
+      const qSegEl = document.getElementById('qSeg');
+      if (qSegEl) { qSegEl.classList.remove('shake'); void qSegEl.offsetWidth; qSegEl.classList.add('shake'); }
+      vibe([16, 36, 16]);
+      if (qGlassCtrl) qGlassCtrl.sync(true);
+      enforceQualityPolicy();
+      return;
+    }
     quality = q;
     nativeFallbackUsed = false;
     document.querySelectorAll('[data-q]').forEach(el => el.classList.toggle('on', el.dataset.q === q));
@@ -1960,7 +2174,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     // Mode pop-up pill & lock indicator (minimum 2 devices)
     const modeNames = { mono: 'Mono', stereo: 'Stereo', surround: 'Surround' };
     if (modePopLbl) modePopLbl.textContent = modeNames[roomMode] || 'Stereo';
-    if (modePopDot) modePopDot.classList.toggle('live', unlocked && roomMode === 'surround');
     surrOpt.classList.toggle('dim', !unlocked);
     surrLockIco.style.display = unlocked ? 'none' : 'inline-block';
     modeMeta.textContent = unlocked
@@ -1984,11 +2197,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       surrCardSub.textContent = 'Terkunci · ' + cnt + '/2 HP';
     }
 
-    // Footer count
-    const modeTag = cnt === 2 ? 'Stereo 2 HP' : (cnt === 3 ? 'Surround 3 HP' : 'Surround Quad');
-    listenerCnt.textContent = roomMode === 'surround'
-      ? (cnt + ' · ' + modeTag)
-      : (cnt > 0 ? String(cnt) : '-');
+    // Footer connection & device count
+    renderConnInfo();
 
     // #surround sub-page indicators
     surrTopTxt.textContent = cnt >= 2 ? (cnt + ' HP') : (cnt + '/2');
@@ -2092,12 +2302,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   // ---- iOS Liquid Glass Hold-Pop-Slide Segmented Control ----
-  function bindGlassSegment(segEl, values, getValue, onCommit) {
+  function bindGlassSegment(segEl, values, getValue, onCommit, isAllowedFn) {
     const thumb = segEl.querySelector('.glass-thumb');
     const items = Array.from(segEl.querySelectorAll('.glass-opt'));
     const count = values.length;
     let holdTimer = null, pulseTimer = null, popped = false, activeInput = null;
     let startX = 0, startY = 0, lastX = 0, hoverIdx = Math.max(0, values.indexOf(getValue()));
+    function allowedAt(idx) { return !isAllowedFn || !!isAllowedFn(values[idx]); }
     function metrics() { const innerW = Math.max(1, segEl.clientWidth - 6); const segW = innerW / count; return { innerW, segW, maxTx: Math.max(0, innerW - segW) }; }
     function applyThumb(tx, ty, scx, scy, sx, shinePct) {
       thumb.style.setProperty('--tx', tx.toFixed(1) + 'px');
@@ -2132,8 +2343,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       lastX = clientX;
       applyThumb(tx, -2, 1.13, 1.26, 1 + vel, clamp((relX / innerW) * 100, 10, 90));
       const newIdx = clamp(Math.floor(relX / segW), 0, count - 1);
-      if (newIdx !== hoverIdx) { hoverIdx = newIdx; vibe(6); }
-      items.forEach((el, i) => el.classList.toggle('hover', i === hoverIdx));
+      if (newIdx !== hoverIdx) { hoverIdx = newIdx; vibe(allowedAt(newIdx) ? 6 : 12); }
+      items.forEach((el, i) => el.classList.toggle('hover', i === hoverIdx && allowedAt(i)));
     }
     function endInteraction(shouldCommit) {
       clearTimeout(holdTimer); holdTimer = null;
@@ -2142,6 +2353,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       thumb.classList.remove('dragging', 'popped');
       segEl.classList.remove('is-popped'); clearHover();
       if (wasPopped && shouldCommit) {
+        if (!allowedAt(hoverIdx)) {
+          segEl.classList.remove('shake'); void segEl.offsetWidth; segEl.classList.add('shake');
+          vibe([16, 36, 16]);
+          sync();
+          return;
+        }
         const chosen = values[hoverIdx];
         const { segW } = metrics();
         applyThumb(hoverIdx * segW, 0, 1, 1, 1, 50);
@@ -2262,8 +2479,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   // ---- Dual-Mounted 8-Band Hold-then-Slide EQ (Home & #eq stay synced) ----
   const eqInstances = [
-    { inner: document.getElementById('eqInnerHome'), curve: document.getElementById('eqCurveHome'), trackH: 118, bands: [], tracks: [], dbs: [], fills: [], knobs: [] },
-    { inner: document.getElementById('eqInnerPage'), curve: document.getElementById('eqCurvePage'), trackH: 146, bands: [], tracks: [], dbs: [], fills: [], knobs: [] },
+    { inner: document.getElementById('eqInnerHome'), curve: document.getElementById('eqCurveHome'), trackH: 152, bands: [], tracks: [], dbs: [], fills: [], knobs: [] },
+    { inner: document.getElementById('eqInnerPage'), curve: document.getElementById('eqCurvePage'), trackH: 176, bands: [], tracks: [], dbs: [], fills: [], knobs: [] },
   ];
 
   function formatDb(v) {
@@ -3296,10 +3513,16 @@ PLAYER_HTML = r"""<!DOCTYPE html>
             sampleRate = msg.sampleRate || 48000;
             currentDevice = msg.device || 'Default Audio';
             roomSourceChannels = msg.channels || 2;
-            devName.textContent = currentDevice + (roomSourceChannels >= 4 ? ' (4ch)' : '');
-            updateFormatLabel();
+            devName.textContent = currentDevice + ' · ' + (sampleRate / 1000).toFixed(1) + ' kHz' + (roomSourceChannels >= 4 ? ' (4ch)' : '');
+            enforceQualityPolicy();
             if (running) { setStatus('live', engine === 'webrtc' ? 'Live · UDP' : (engine === 'native' ? 'Live · Native' : 'Live')); updateMediaSession(true); }
             nextTime = 0;
+          } else if (msg.type === 'sources') {
+            focusPid = Number(msg.focusPid || 0);
+            if (typeof msg.sampleRate === 'number' && msg.sampleRate > 0) sampleRate = msg.sampleRate;
+            sourceApps = Array.isArray(msg.apps) ? msg.apps : [];
+            if (msg.activeSource && typeof msg.activeSource === 'object') activeSource = msg.activeSource;
+            renderSourcesUI();
           } else if (msg.type === 'room') {
             roomMode = msg.mode || 'stereo';
             roomDevices = Array.isArray(msg.devices) ? msg.devices : [];
@@ -3453,11 +3676,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   playBtn.addEventListener('click', () => running ? stop() : start());
   muteBtn.addEventListener('click', toggleMute);
   if (modePopBtn) modePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('mode'); });
+  if (themePopBtn) themePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('theme'); });
   if (enginePopBtn) enginePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('engine'); });
-  if (modePopMenu) modePopMenu.addEventListener('click', (e) => e.stopPropagation());
-  if (enginePopMenu) enginePopMenu.addEventListener('click', (e) => e.stopPropagation());
+  if (srcPopBtn) srcPopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('src'); });
+  [modePopMenu, themePopMenu, enginePopMenu, srcPopMenu].forEach(m => { if (m) m.addEventListener('click', (e) => e.stopPropagation()); });
   document.querySelectorAll('.pop-opt[data-mode]').forEach(b => b.addEventListener('click', () => requestModeChange(b.dataset.mode)));
   document.querySelectorAll('.pop-opt[data-engine]').forEach(b => b.addEventListener('click', () => { applyEngine(b.dataset.engine); closePopMenus(); }));
+  document.querySelectorAll('.th-opt').forEach(btn => btn.addEventListener('click', () => { applyTheme(btn.dataset.theme); closePopMenus(); }));
   document.addEventListener('click', () => closePopMenus());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopMenus(); });
   ['input', 'change'].forEach(evt => delaySlider.addEventListener(evt, () => applyDelay(delaySlider.value)));
@@ -3501,7 +3726,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     wsSend({ type: 'set_rear_gain', rearGain: roomRearGain });
   });
 
-  document.querySelectorAll('.th-btn').forEach(btn => btn.addEventListener('click', () => applyTheme(btn.dataset.theme)));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       cancelAnimationFrame(rafId);
@@ -3521,21 +3745,6 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (activeView === 'surround') startRoomLoop();
   });
 
-  if (copyStreamBtn) {
-    copyStreamBtn.addEventListener('click', () => {
-      const fullUrl = location.origin + getExternalStreamPath();
-      const done = () => {
-        copyStreamBtn.textContent = 'Tersalin!';
-        setTimeout(() => { copyStreamBtn.textContent = 'Salin URL'; }, 1400);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(fullUrl).then(done).catch(() => { prompt('URL Stream:', fullUrl); });
-      } else {
-        prompt('URL Stream:', fullUrl);
-      }
-    });
-  }
-
   let resizeTimer = null;
   function onViewportChange() {
     if (qGlassCtrl) qGlassCtrl.sync(true);
@@ -3552,17 +3761,17 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   loadCustomPresets();
   buildEqUI();
   renderPresetButtons();
-  qGlassCtrl = bindGlassSegment(document.getElementById('qSeg'), QUALITY_OPTS, () => quality, applyQuality);
+  qGlassCtrl = bindGlassSegment(document.getElementById('qSeg'), QUALITY_OPTS, () => quality, applyQuality, isQualityAllowed);
 
   try {
     const st = localStorage.getItem('resonix_theme'); if (st) applyTheme(st);
-    const se_eng = localStorage.getItem('resonix_engine_v40');
+    const se_eng = localStorage.getItem('resonix_engine_v50');
     if (se_eng) {
       if (se_eng === 'webrtc' && SERVER_HAS_WEBRTC) engine = 'webrtc';
       else if (se_eng === 'native' && SERVER_HAS_FFMPEG) engine = 'native';
       else engine = 'sync';
     }
-    const sq = localStorage.getItem('resonix_quality_v30'); if (sq) applyQuality(sq);
+    const sq = localStorage.getItem('resonix_quality_v30'); if (sq) quality = LEGACY_Q[sq] || sq;
     const sd = localStorage.getItem('resonix_delay_v30'); if (sd) { delaySlider.value = sd; applyDelay(sd); }
     const se = localStorage.getItem('resonix_eq8');
     const sp = localStorage.getItem('resonix_eq_preset_name');
@@ -3576,6 +3785,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   } catch (_) {}
 
   applyDelay(delaySlider.value);
+  renderSourcesUI();
   updateFormatLabel();
   renderVolumeUI();
   updateMuteIcon();
@@ -4650,6 +4860,76 @@ def layout_for_count(n: int) -> List[Tuple[float, float, float]]:
     return base
 
 
+_TIER_RANK = {"lossy": 0, "cd_lossless": 1, "hires": 2}
+
+
+def tier_rank(tier: str) -> int:
+    return _TIER_RANK.get(str(tier or "lossy"), 0)
+
+
+def classify_audio_source(proc: str, title: str, sample_rate: int) -> Dict[str, str]:
+    """Honest classification of real laptop audio sources (zero fake Hi-Res labels)."""
+    p = (proc or "").strip()
+    pl = p.lower()
+    t = (title or "").strip()
+    tl = t.lower()
+    sr = int(sample_rate or 48000)
+    khz = f"{sr / 1000.0:.1f}"
+
+    m_lossless = re.search(r"\.(flac|alac|wav|aiff|aif|wv|ape|dsf|dff)\b", tl)
+    if m_lossless:
+        ext = m_lossless.group(1).upper()
+        return {"tier": "hires", "codec": f"File {ext} Asli (Lossless)", "short": f"{ext} Asli"}
+
+    m_lossy = re.search(r"\.(mp3|aac|m4a|ogg|opus|wma|mp4|mkv|webm)\b", tl)
+    if m_lossy:
+        ext = m_lossy.group(1).upper()
+        return {"tier": "lossy", "codec": f"File {ext} (Lossy)", "short": f"{ext} Lossy"}
+
+    if pl == "spotify":
+        return {"tier": "lossy", "codec": "Spotify · Ogg/AAC ≤320 kbps (Lossy)", "short": "Lossy ≤320k"}
+
+    if pl in ("chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "arc", "waterfox"):
+        if re.search(r"tidal|qobuz|apple music|deezer|bandcamp|amazon music", tl):
+            return {"tier": "hires", "codec": "Web Streaming Lossless / Hi-Res", "short": "Web Lossless"}
+        if "youtube music" in tl:
+            return {"tier": "lossy", "codec": "YouTube Music · Opus/AAC ≤256k (Lossy)", "short": "Opus ≤256k"}
+        if "youtube" in tl:
+            return {"tier": "lossy", "codec": "YouTube · Opus/AAC ≤160k (Lossy)", "short": "Opus ≤160k"}
+        if re.search(r"tiktok|instagram|reels|facebook|shorts|twitter|x\.com", tl):
+            return {"tier": "lossy", "codec": "Sosmed · AAC ≤128–192k (Lossy)", "short": "AAC ≤192k"}
+        if "spotify" in tl:
+            return {"tier": "lossy", "codec": "Spotify Web · AAC ≤256k (Lossy)", "short": "AAC ≤256k"}
+        if re.search(r"soundcloud|twitch|netflix|disney|prime video|bilibili", tl):
+            return {"tier": "lossy", "codec": "Streaming Web · Audio Lossy", "short": "Web Lossy"}
+        return {"tier": "lossy", "codec": "Browser · Audio Web (Lossy)", "short": "Web Lossy"}
+
+    if pl in (
+        "audacity", "fl64", "fl", "ableton", "reaper", "cubase",
+        "studio one", "audition", "protools", "bitwig", "obs64", "voicemeeter",
+    ):
+        return {"tier": "hires", "codec": f"Studio PCM Asli ({khz} kHz)", "short": "Studio PCM"}
+
+    if pl in ("tidal", "qobuz", "applemusic", "deezer", "amazon music", "roon", "audirvana"):
+        return {"tier": "hires", "codec": "Streaming Lossless / Hi-Res", "short": "Lossless"}
+
+    if pl in ("foobar2000", "musicbee", "aimp", "winamp"):
+        return {
+            "tier": "hires" if sr >= 88200 else "cd_lossless",
+            "codec": f"Pemutar Lokal · PCM {khz} kHz",
+            "short": "PCM Lokal",
+        }
+
+    if pl in ("vlc", "mpv", "potplayer", "potplayermini64", "mpc-hc", "mpc-hc64", "mediaplayer", "wmplayer", "microsoft.media.player"):
+        return {
+            "tier": "hires" if sr >= 88200 else "cd_lossless",
+            "codec": f"Media Player · {khz} kHz",
+            "short": "Media Lokal",
+        }
+
+    return {"tier": "lossy", "codec": f"{p or 'App'} · Audio Sistem / Lossy", "short": "Lossy"}
+
+
 class SurroundProcessor:
     """Vectorized real-time Quad [FL, FR, RL, RR] processor:
     - True discrete pass-through for 4ch/5.1/7.1 WASAPI input
@@ -4883,7 +5163,92 @@ class AudioBroadcaster:
         self.webrtc: Optional[WebRtcHub] = WebRtcHub(self) if WEBRTC_READY else None
         self.vban: VbanUdpSender = VbanUdpSender(self)
         self.host_ips: List[str] = []
+        self.focus_pid: int = 0
+        self.focus_name: str = ""
+        self.apps: List[Dict[str, object]] = []
+        self._restart_capture = threading.Event()
+        self._last_sources_sig: str = ""
         self._on_status = None
+
+    def compute_active_source_locked(self) -> Dict[str, object]:
+        sr = int(self.sample_rate or 48000)
+        if self.focus_pid > 0:
+            for app in self.apps:
+                if int(app.get("pid", 0)) == self.focus_pid:
+                    return {
+                        "name": str(app.get("proc", "App")),
+                        "title": str(app.get("title", "")),
+                        "codec": str(app.get("codec", "Lossy")),
+                        "short": str(app.get("short", "Lossy")),
+                        "tier": str(app.get("tier", "lossy")),
+                        "focused": True,
+                        "pid": self.focus_pid,
+                    }
+            return {
+                "name": self.focus_name or f"PID {self.focus_pid}",
+                "title": "",
+                "codec": "Menunggu suara aplikasi...",
+                "short": "Fokus",
+                "tier": "lossy",
+                "focused": True,
+                "pid": self.focus_pid,
+            }
+        active = [a for a in self.apps if bool(a.get("active")) or float(a.get("peak", 0.0)) > 0.002]
+        pool = active if active else self.apps
+        if not pool:
+            return {
+                "name": "Semua Aplikasi",
+                "title": "",
+                "codec": f"Mixer Windows · {sr / 1000.0:.1f} kHz (Standby)",
+                "short": "Standby",
+                "tier": "hires" if sr >= 88200 else "lossy",
+                "focused": False,
+                "pid": 0,
+            }
+        best = max(pool, key=lambda a: (tier_rank(str(a.get("tier", "lossy"))), 1 if a.get("active") else 0, float(a.get("peak", 0.0))))
+        extra = f" (+{len(active) - 1} app)" if len(active) > 1 else ""
+        return {
+            "name": str(best.get("proc", "App")) + extra,
+            "title": str(best.get("title", "")),
+            "codec": str(best.get("codec", "Lossy")),
+            "short": str(best.get("short", "Lossy")),
+            "tier": str(best.get("tier", "lossy")),
+            "focused": False,
+            "pid": int(best.get("pid", 0)),
+        }
+
+    def sources_frame(self) -> bytes:
+        with self.lock:
+            payload = {
+                "type": "sources",
+                "focusPid": self.focus_pid,
+                "sampleRate": int(self.sample_rate or 48000),
+                "activeSource": self.compute_active_source_locked(),
+                "apps": list(self.apps),
+            }
+        return ws_frame(0x1, json.dumps(payload).encode("utf-8"))
+
+    def set_focus_pid(self, pid: int) -> None:
+        want = int(pid or 0)
+        with self.lock:
+            if want > 0:
+                hit = next((a for a in self.apps if int(a.get("pid", 0)) == want), None)
+                if hit is None:
+                    return
+                self.focus_name = str(hit.get("proc", ""))
+                self.focus_pid = want
+            else:
+                self.focus_pid = 0
+                self.focus_name = ""
+            self._restart_capture.set()
+            proc = self.proc
+            self._last_sources_sig = ""
+        if proc and proc.poll() is None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+        self._broadcast_control(self.sources_frame())
 
     def add_pcm_sub(self) -> queue.Queue:
         q: queue.Queue = queue.Queue(maxsize=48)
@@ -5282,8 +5647,11 @@ class AudioBroadcaster:
             return
         while not self.stop_event.is_set():
             try:
+                with self.lock:
+                    fp = self.focus_pid
+                cmd = [self.capture_exe] + (["--pid", str(fp)] if fp > 0 else [])
                 proc = subprocess.Popen(
-                    [self.capture_exe],
+                    cmd,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     bufsize=0,
@@ -5291,10 +5659,13 @@ class AudioBroadcaster:
                 )
                 self.proc = proc
                 header_line = proc.stderr.readline().decode("utf-8", errors="ignore").strip() if proc.stderr else ""
+                init_err = False
                 if header_line:
                     try:
                         info = json.loads(header_line)
-                        if "error" not in info:
+                        if "error" in info:
+                            init_err = True
+                        else:
                             self.device_name = str(info.get("device", "Default Audio"))
                             self.sample_rate = int(info.get("sampleRate", 48000))
                             self.capture_channels = 4 if int(info.get("channels", 2)) >= 4 else 2
@@ -5302,8 +5673,80 @@ class AudioBroadcaster:
                             self.ready = True
                             self._broadcast_control(self.config_frame())
                             self.broadcast_room()
+                            self._broadcast_control(self.sources_frame())
                     except json.JSONDecodeError:
                         pass
+
+                if init_err:
+                    try:
+                        proc.wait(timeout=1.5)
+                    except Exception:
+                        pass
+                    if fp > 0:
+                        with self.lock:
+                            self.focus_pid = 0
+                            self.focus_name = ""
+                            self._last_sources_sig = ""
+                        self._broadcast_control(self.sources_frame())
+                        time.sleep(0.08)
+                        continue
+                    time.sleep(1.0)
+                    continue
+
+                def _stderr_loop(p: subprocess.Popen) -> None:
+                    se = p.stderr
+                    if not se:
+                        return
+                    while not self.stop_event.is_set():
+                        try:
+                            raw_ln = se.readline()
+                        except Exception:
+                            break
+                        if not raw_ln:
+                            break
+                        ln = raw_ln.decode("utf-8", errors="ignore").strip()
+                        if not ln or not ln.startswith("{"):
+                            continue
+                        try:
+                            msg = json.loads(ln)
+                        except json.JSONDecodeError:
+                            continue
+                        if msg.get("type") == "sessions" and isinstance(msg.get("apps"), list):
+                            sr_now = int(self.sample_rate or 48000)
+                            parsed: List[Dict[str, object]] = []
+                            for a in msg["apps"]:
+                                if not isinstance(a, dict):
+                                    continue
+                                proc_n = str(a.get("proc", "")).strip()
+                                title_s = str(a.get("title", "")).strip()
+                                cls = classify_audio_source(proc_n, title_s, sr_now)
+                                parsed.append({
+                                    "pid": int(a.get("pid", 0)),
+                                    "proc": proc_n,
+                                    "title": title_s,
+                                    "active": bool(a.get("active", False)),
+                                    "peak": round(float(a.get("peak", 0.0)), 3),
+                                    "tier": cls["tier"],
+                                    "codec": cls["codec"],
+                                    "short": cls["short"],
+                                })
+                            sig_items = [
+                                (a["pid"], a["proc"], a["title"], a["active"], a["tier"], int(float(a["peak"]) * 20))
+                                for a in parsed
+                            ]
+                            changed = False
+                            with self.lock:
+                                self.apps = parsed
+                                if self.focus_pid > 0 and not any(a["pid"] == self.focus_pid for a in parsed):
+                                    pass
+                                sig = json.dumps({"f": self.focus_pid, "s": sig_items}, sort_keys=True)
+                                if sig != self._last_sources_sig:
+                                    self._last_sources_sig = sig
+                                    changed = True
+                            if changed:
+                                self._broadcast_control(self.sources_frame())
+
+                threading.Thread(target=_stderr_loop, args=(proc,), daemon=True).start()
 
                 in_ch = self.capture_channels
                 # 20 ms chunks divisible by 6 (halves WS packet rate -> zero Wi-Fi stutter on weaker phones!)
@@ -5314,7 +5757,7 @@ class AudioBroadcaster:
                     break
 
                 pending = bytearray()
-                while not self.stop_event.is_set():
+                while not self.stop_event.is_set() and not self._restart_capture.is_set():
                     data = stdout.read(chunk_bytes - len(pending))
                     if not data:
                         break
@@ -5327,6 +5770,17 @@ class AudioBroadcaster:
                 rc = proc.wait()
                 if self.stop_event.is_set():
                     break
+                if self._restart_capture.is_set():
+                    self._restart_capture.clear()
+                    time.sleep(0.05)
+                    continue
+                if rc == EXIT_DEVICE_CHANGED and fp > 0:
+                    with self.lock:
+                        if not any(int(a.get("pid", 0)) == fp for a in self.apps):
+                            self.focus_pid = 0
+                            self.focus_name = ""
+                            self._last_sources_sig = ""
+                    self._broadcast_control(self.sources_frame())
                 time.sleep(0.25 if rc == EXIT_DEVICE_CHANGED else 1.0)
             except Exception:
                 if self.stop_event.is_set():
@@ -5519,6 +5973,8 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                 "channels": hub.capture_channels,
                 "mode": hub.room_mode,
                 "listeners": hub.listener_count(),
+                "focusPid": hub.focus_pid,
+                "appsCount": len(hub.apps),
             }).encode("utf-8")
             conn.sendall(
                 b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n"
@@ -5707,6 +6163,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             safe_send(ws_frame(0x1, json.dumps({"type": "welcome", "id": cs.id, "name": cs.name}).encode("utf-8")))
             safe_send(hub.config_frame())
             safe_send(hub.room_frame())
+            safe_send(hub.sources_frame())
 
             def writer() -> None:
                 last_tx = time.monotonic()
@@ -5768,6 +6225,8 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                                 cs.drift_ms = float(msg.get("driftMs", 0.0))
                             elif t == "tune":
                                 cs.set_tune(msg.get("bufferMs"), msg.get("quality"), msg.get("engine"))
+                            elif t == "set_focus":
+                                hub.set_focus_pid(int(msg.get("pid", 0)))
                             elif t == "set_mode":
                                 ok, reason = hub.set_room_mode(str(msg.get("mode", "")))
                                 if not ok:

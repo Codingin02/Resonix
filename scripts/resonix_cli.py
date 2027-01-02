@@ -264,7 +264,7 @@ class ResonixApp:
 
     def print_menu(self) -> None:
         print()
-        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v4.1 · all-in-one audio suite · interactive CLI{C_RST}")
+        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v5.0 · all-in-one audio suite · interactive CLI{C_RST}")
         print()
         print(f"  {C_CYAN}[1]{C_RST} {C_WHITE}Bluetooth         {C_DIM}HP ke laptop (native){C_RST}")
         print(f"  {C_CYAN}[2]{C_RST} {C_WHITE}Hotspot / Wi-Fi   {C_DIM}HP ke laptop (speaker HP tetap nyala; '2 mute' utk senyap){C_RST}")
@@ -456,28 +456,51 @@ class ResonixApp:
             subprocess.run([self.adb, "connect", ep], capture_output=True, timeout=6)
             self._spawn_scrcpy(ep, mute_phone=False)
 
+    def _setup_usb_reverse(self, port: int) -> Optional[str]:
+        if not self.adb:
+            return None
+        try:
+            r = subprocess.run([self.adb, "devices"], capture_output=True, text=True, timeout=2)
+            usb_ser = None
+            for line in r.stdout.splitlines():
+                m = re.match(r"^([^\s]+)\s+device$", line.strip())
+                if m and ":" not in m.group(1):
+                    usb_ser = m.group(1)
+                    break
+            if not usb_ser:
+                return None
+            rv = subprocess.run(
+                [self.adb, "-s", usb_ser, "reverse", f"tcp:{port}", f"tcp:{port}"],
+                capture_output=True, text=True, timeout=2,
+            )
+            return usb_ser if rv.returncode == 0 else None
+        except Exception:
+            return None
+
     def _print_qr_block(self, st: Dict[str, object]) -> None:
         url = str(st["url"])
         ips: List[Tuple[str, str]] = st["ips"]  # type: ignore[assignment]
-        port = st["port"]
+        port = int(st["port"])  # type: ignore[arg-type]
+        usb_ser = self._setup_usb_reverse(port)
         qr = cast_server.encode_qr(url)
         print()
-        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v4.1{C_RST}")
+        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v5.0{C_RST}")
         print()
         print(cast_server.render_qr_terminal(qr))
         print()
         label0 = ips[0][1] if ips else "LAN"
         print(f"  {C_WHITE}{url}{C_RST}  {C_DIM}({label0}){C_RST}")
+        if usb_ser:
+            print(f"  {C_GREEN}USB Kabel  {C_RST}http://127.0.0.1:{port}  {C_DIM}(ADB Reverse · {usb_ser}){C_RST}")
         for alt_ip, alt_label in ips[1:]:
             print(f"  {C_DIM}alt  http://{alt_ip}:{port}  ({alt_label}){C_RST}")
         rate_khz = int(st["sampleRate"]) / 1000.0  # type: ignore[arg-type]
         print(f"  {C_DIM}Sumber     {C_RST}{st['device']} · {rate_khz:.1f} kHz")
-        engines = []
-        if cast_server.WEBRTC_READY:
-            engines.append("WebRTC (UDP)")
+        engines = ["Sync (PCM 3D)"]
         if cast_server.FFMPEG_EXE:
             engines.append("Native (FLAC/ALAC)")
-        engines.append("Sync (PCM 3D)")
+        if cast_server.WEBRTC_READY:
+            engines.append("WebRTC (Opus UDP)")
         print(f"  {C_DIM}Mesin      {C_RST}{' · '.join(engines)}")
         print(f"  {C_DIM}Pendengar  {C_RST}{st['listeners']} · {st.get('mode', 'stereo')} · 'qr' / 'status' / 'stop 4'")
         print()
