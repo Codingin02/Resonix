@@ -1,4 +1,4 @@
-// Resonix v7.0 - Native C++20 Win32 GUI Launcher (zero .NET, zero console flash)
+// Resonix v7.1 - Native Win32 Launcher (zero console flash)
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -133,7 +133,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     HANDLE hMutex = nullptr;
     if (!captureMode) {
-        hMutex = CreateMutexW(nullptr, TRUE, L"Local\\ResonixDesktopGUI_v7");
+        hMutex = CreateMutexW(nullptr, TRUE, L"Local\\ResonixLauncher_v71");
         if (hMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
             HWND existing = FindWindowW(nullptr, L"Resonix");
             if (existing) {
@@ -162,9 +162,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return 1;
     }
 
-    std::wstring guiScript = baseDir + L"scripts\\resonix_gui.py";
+    std::wstring guiScript = baseDir + L"scripts\\resonix_studio.py";
     if (!file_exists(guiScript)) {
-        std::wstring msg = L"File GUI tidak ditemukan:\n" + guiScript;
+        guiScript = baseDir + L"scripts\\resonix_gui.py";
+    }
+    if (!file_exists(guiScript)) {
+        std::wstring msg = L"File aplikasi tidak ditemukan:\n" + guiScript;
         MessageBoxW(nullptr, msg.c_str(), L"Resonix", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
@@ -182,7 +185,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         nullptr, cmd.data(), nullptr, nullptr, FALSE,
         CREATE_NO_WINDOW, nullptr, baseDir.c_str(), &si, &pi);
     if (!ok) {
-        MessageBoxW(nullptr, L"Gagal menjalankan Resonix GUI.", L"Resonix", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"Gagal menjalankan Resonix.", L"Resonix", MB_OK | MB_ICONERROR);
         if (hMutex) CloseHandle(hMutex);
         return 1;
     }

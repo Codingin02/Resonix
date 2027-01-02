@@ -1,41 +1,37 @@
-# Resonix v7.0 (Rust + C++20)
+# Resonix v7.1
 
-Personal Windows desktop audio suite powered by a **zero-GC native C++20 + Rust engine**, classic Walnut / Brushed Silver / Bronze desktop UI (`Resonix.exe`), Windows Setup Wizard (`ResonixSetup.exe`, Inno Setup 6 with UAC prompt & install folder picker), synced CLI (`Resonix.exe --cli`), and mobile Web Audio player (`web/player.html`) with 3D Surround, honest source detection, and Dynamic Island / background playback fixes.
-
-## Arsitektur Engine Native (v7.0 — Zero C# / Zero GC)
-
-| Komponen | Bahasa | File | Peran |
-|---|---|---|---|
-| **WASAPI Capture** | **C++20** (MMCSS `Pro Audio`) | `native/wasapi_capture.cpp` → `bin/wasapi_capture.exe` | Loopback sistem & per-aplikasi Win11 (`VAD\Process_Loopback`), prioritas thread real-time, enumerasi sesi UTF-8 |
-| **Server & DSP Core** | **Rust** (pure stdlib, LTO) | `engine/src/*.rs` → `bin/resonix_engine.exe` | HTTP/1.1 + Range `206`, WebSocket RFC 6455, DSP Surround 3D Pro Logic II + Haas + VBAP, FFT `0x31` 256-pt, VBAN UDP 24/16-bit, HLS ALAC, WebRTC WHEP relay |
-| **Desktop Launcher** | **C++20** (Win32) | `launcher/ResonixLauncher.cpp` → `Resonix.exe` | Single-instance mutex, ikon tertanam Nano Banana, tanpa jendela terminal hitam |
-| **Desktop Control UI** | Python + Tk 9.0 | `scripts/resonix_gui.py` | UI konfigurasi desktop (Transmitter, Receiver, Multi-Output, Setup Wizard, QR Code) |
-| **Web Player (HP)** | HTML/CSS/JS | `web/player.html` | Player mobile Android/iOS (PCM 3D, Stream FLAC/ALAC, WebRTC, EQ 8-band, Dynamic Island) |
+Personal Windows audio suite with an organic Walnut studio desktop UI (`Resonix.exe`), Audacity-style live stereo VU meter and waveform monitor, Windows Setup Wizard (`ResonixSetup.exe`, Inno Setup 6 with UAC prompt and `D:\Programs\Resonix` default install folder), synced CLI (`Resonix.exe --cli`), and mobile Web Audio player (`web/player.html`) with 3D Surround, honest source detection, unified menu, studio buffer fader, and background / Dynamic Island playback fixes.
 
 ## Klasifikasi Fitur
 
 ### Transmitter (Laptop → HP)
 - **Web Player (QR / USB)** — browser HP tanpa instal app (`PCM` 3D, `Stream` FLAC 24-bit / ALAC iOS / AAC, `WebRTC` Opus 510 kbps UDP + `USB ADB Reverse`)
-- **VBAN UDP (6980)** — PCM 24/16-bit tanpa kompresi ke **VBAN Receptor**, lengkap dengan **QR download Android & iOS**
-- **SonoBus P2P** — P2P Lossless UDP latensi rendah (~15–40 ms), lengkap dengan **QR download Android & iOS**
+- **VBAN UDP (6980)** — PCM 24/16-bit tanpa kompresi ke **VBAN Receptor Lite**, lengkap dengan **QR download resmi Android & iOS** yang telah diverifikasi
+- **SonoBus P2P** — P2P Lossless UDP latensi rendah, lengkap dengan **QR download resmi Android & iOS** yang telah diverifikasi
 
 ### Receiver (HP → Laptop)
 - **Bluetooth Audio Receiver (Native)** — A2DP Windows
-- **Hotspot / Wi-Fi Audio (`scrcpy`)** — Opus 128 kbps adaptive buffer (5 GHz `75 ms` / Hotspot `120 ms` / Wi-Fi `250 ms`), speaker HP tetap nyala atau mute
+- **Hotspot / Wi-Fi Audio (`scrcpy`)** — Opus 128 kbps adaptive buffer (5 GHz `75 ms` / Hotspot `120 ms` / Wi-Fi `250 ms`), speaker HP tetap nyala atau senyap
 - **Pair Nirkabel** — kode 6 digit tanpa kabel
 
 ### Multi-Output & Utilitas (Laptop)
 - **Voicemeeter Potato (A1–A5)** — TWS + headset kabel bersamaan
-- **Rapikan / Pulihkan Sound VAIO** — sisakan hanya `out6` / `in6` atau pulihkan semua jalur virtual
+- **Rapikan / Pulihkan Sound VAIO** — sisakan jalur utama atau pulihkan semua jalur virtual
 
 ### Setup & Komponen
-- Gate setup awal memeriksa `wasapi_capture.exe` (C++20), `resonix_engine.exe` (Rust), `FFmpeg`, `MediaMTX`, `ADB & scrcpy`, serta opsional `Voicemeeter Potato` (`UAC`), `SonoBus` (`UAC`), dan `Bluetooth Audio Receiver` (`Microsoft Store`).
+- Gate setup memeriksa seluruh komponen inti serta `FFmpeg`, `MediaMTX`, `ADB & scrcpy`, `Voicemeeter Potato` (`UAC`), `SonoBus` (`UAC`), dan `Bluetooth Audio Receiver` (`Microsoft Store`).
 
-## Build Native & Installer
+## Tautan Resmi Aplikasi Pendamping (Terverifikasi)
+- **VBAN Receptor Lite (Android):** https://play.google.com/store/apps/details?id=vbaudio.vbanreceptorlite
+- **VBAN Receptor Lite (iOS):** https://apps.apple.com/app/vban-receptor-lite/id1220009303
+- **SonoBus (Android):** https://play.google.com/store/apps/details?id=com.sonosaurus.sonobus
+- **SonoBus (iOS):** https://apps.apple.com/app/sonobus/id1523236365
+
+## Build & Installer
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1
 ```
-Memerlukan MinGW-W64 `g++` + `windres`, Rust `cargo` (`x86_64-pc-windows-gnu`), dan Inno Setup 6 (`ISCC.exe`). Menghasilkan:
+Menghasilkan:
 - `bin\wasapi_capture.exe`
 - `bin\resonix_engine.exe`
 - `Resonix.exe`
@@ -43,7 +39,7 @@ Memerlukan MinGW-W64 `g++` + `windres`, Rust `cargo` (`x86_64-pc-windows-gnu`), 
 
 ## Mode CLI & Self-Test
 - `Resonix.exe --cli` atau `Resonix.bat --cli` — menu interaktif terklasifikasi (`tx`, `qr`, `qr-apps`, `vban <IP> [24|16]`, `sonobus`, `status`, `stop`, `menu`, `0`)
-- `bin\resonix_engine.exe --self-test` — unit test bawaan Rust (VBAP, kurva jarak, klasifikasi sumber audio, `keepalive.wav` 8s `20 Hz`, FFT `0x31`, VBAN 24-bit UDP)
+- `bin\resonix_engine.exe --self-test` — unit test bawaan server audio
 
 ## Measured Latency (Ping Benchmark, 2.4 GHz Ch 10)
 

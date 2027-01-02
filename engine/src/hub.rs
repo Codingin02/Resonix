@@ -21,7 +21,7 @@ use crate::streams::{
 use crate::vban::VbanUdpSender;
 use crate::ws::{ws_accept, ws_frame, ws_read_frame};
 
-pub const BUILD_TAG: &str = "v7.0";
+pub const BUILD_TAG: &str = "v7.1";
 const EXIT_DEVICE_CHANGED: i32 = 42;
 const PLAYER_HTML_FALLBACK: &str = include_str!("../../web/player.html");
 
@@ -188,6 +188,30 @@ impl ClientState {
     }
 }
 
+struct MeterSnapshot {
+    rms_l: f32,
+    rms_r: f32,
+    peak_l: f32,
+    peak_r: f32,
+    wave_l: [f32; 64],
+    wave_r: [f32; 64],
+    updated_at: Option<Instant>,
+}
+
+impl Default for MeterSnapshot {
+    fn default() -> Self {
+        Self {
+            rms_l: 0.0,
+            rms_r: 0.0,
+            peak_l: 0.0,
+            peak_r: 0.0,
+            wave_l: [0.0; 64],
+            wave_r: [0.0; 64],
+            updated_at: None,
+        }
+    }
+}
+
 struct RoomState {
     clients: Vec<Arc<Mutex<ClientState>>>,
     next_id: u32,
@@ -226,6 +250,7 @@ pub struct AudioBroadcaster {
     focus_pid_atomic: AtomicI32,
     start_instant: Instant,
     dsp_state: Mutex<DspState>,
+    meter_state: Mutex<MeterSnapshot>,
 }
 
 struct DspState {
@@ -284,6 +309,7 @@ impl AudioBroadcaster {
                 pts_ms: 0.0,
                 last_spec: start,
             }),
+            meter_state: Mutex::new(MeterSnapshot::default()),
         })
     }
 
@@ -338,6 +364,21 @@ impl AudioBroadcaster {
             }
         }
         ((total as f64 * 8.0) / 1.6) as u64
+    }
+
+    pub fn meter_json(&self) -> String {
+        let m = self.meter_state.lock().unwrap();
+        let active = m.updated_at.map(|t| t.elapsed() <= Duration::from_millis(600)).unwrap_or(false);
+        if !active {
+            let z = vec!["0"; 64].join(",");
+            return format!("{{\"active\":false,\"rmsL\":0,\"rmsR\":0,\"peakL\":0,\"peakR\":0,\"waveL\":[{z}],\"waveR\":[{z}]}}");
+        }
+        let wl: Vec<String> = m.wave_l.iter().map(|v| format!("{v:.3}")).collect();
+        let wr: Vec<String> = m.wave_r.iter().map(|v| format!("{v:.3}")).collect();
+        format!(
+            "{{\"active\":true,\"rmsL\":{:.3},\"rmsR\":{:.3},\"peakL\":{:.3},\"peakR\":{:.3},\"waveL\":[{}],\"waveR\":[{}]}}",
+            m.rms_l, m.rms_r, m.peak_l, m.peak_r, wl.join(","), wr.join(",")
+        )
     }
 
     pub fn health_json(&self) -> String {
@@ -643,6 +684,40 @@ impl AudioBroadcaster {
     }
 
     fn broadcast_audio(&self, raw_f32: &[f32], in_ch: usize) {
+        if in_ch >= 2 && raw_f32.len() >= in_ch {
+            let nf = raw_f32.len() / in_ch;
+            let mut sum_l = 0.0f64;
+            let mut sum_r = 0.0f64;
+            let mut pk_l = 0.0f32;
+            let mut pk_r = 0.0f32;
+            let mut wl = [0.0f32; 64];
+            let mut wr = [0.0f32; 64];
+            let has_rear = in_ch >= 4;
+            for i in 0..nf {
+                let b = i * in_ch;
+                let l = if has_rear { (raw_f32[b] + 0.5 * raw_f32[b + 2]).clamp(-1.0, 1.0) } else { raw_f32[b].clamp(-1.0, 1.0) };
+                let r = if has_rear { (raw_f32[b + 1] + 0.5 * raw_f32[b + 3]).clamp(-1.0, 1.0) } else { raw_f32[b + 1].clamp(-1.0, 1.0) };
+                let al = l.abs();
+                let ar = r.abs();
+                sum_l += (l as f64) * (l as f64);
+                sum_r += (r as f64) * (r as f64);
+                if al > pk_l { pk_l = al; }
+                if ar > pk_r { pk_r = ar; }
+                let bin = (i * 64) / nf;
+                if al > wl[bin].abs() { wl[bin] = l; }
+                if ar > wr[bin].abs() { wr[bin] = r; }
+            }
+            let inv = 1.0 / (nf as f64);
+            let mut m = self.meter_state.lock().unwrap();
+            m.rms_l = (sum_l * inv).sqrt() as f32;
+            m.rms_r = (sum_r * inv).sqrt() as f32;
+            m.peak_l = pk_l;
+            m.peak_r = pk_r;
+            m.wave_l = wl;
+            m.wave_r = wr;
+            m.updated_at = Some(Instant::now());
+        }
+
         let (mode, rg, clients) = {
             let r = self.room.lock().unwrap();
             (r.room_mode.clone(), r.rear_gain as f32, r.clients.clone())
@@ -1079,6 +1154,15 @@ pub fn handle_client(mut stream: TcpStream, hub: Arc<AudioBroadcaster>) {
             let body = hub.health_json();
             let hdr = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(hdr.as_bytes());
+            if method != "HEAD" { let _ = stream.write_all(body.as_bytes()); }
+        }
+        "/api/meter" => {
+            let body = hub.meter_json();
+            let hdr = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             );
             let _ = stream.write_all(hdr.as_bytes());

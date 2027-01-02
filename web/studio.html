@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="walnut">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17110d">
+<link rel="icon" type="image/png" href="/icon.png">
+<title>Resonix Studio</title>
+<style>
+  :root,
+  html[data-theme="walnut"]{
+    --bg-a:#2d1d13;--bg-b:#100b08;
+    --dock:rgba(31,22,16,0.88);
+    --track:rgba(30,21,15,0.84);
+    --track-head:rgba(43,31,22,0.90);
+    --lane:rgba(20,14,10,0.68);
+    --well:rgba(12,8,5,0.72);
+    --pill:rgba(255,244,230,0.06);
+    --pill-hi:rgba(199,146,86,0.22);
+    --line:rgba(232,216,196,0.13);
+    --line-soft:rgba(232,216,196,0.08);
+    --line-strong:rgba(207,151,89,0.56);
+    --ink:#f2ece3;--silver:#d8dce2;--muted:#a89b8d;
+    --bronze:#c79256;--bronze-hi:#dfa96c;--bronze-dk:#1b120b;
+    --wood-a:#634027;--wood-b:#3f2818;
+    --ring-dark:#0b0704;--ring-light:#95643c;--grain-op:0.52;
+    --live:#6fb07c;--warn:#d9a459;--danger:#c86c5a;
+    --wave-l:#d4d8de;--wave-r:#d19759;--wave-grid:rgba(232,216,196,0.09);
+    --shadow:rgba(0,0,0,0.52);
+    --menu-bg:rgba(29,21,15,0.96);
+  }
+  html[data-theme="mahogany"]{
+    --bg-a:#331a16;--bg-b:#110807;
+    --dock:rgba(34,19,16,0.88);
+    --track:rgba(33,18,15,0.84);
+    --track-head:rgba(48,26,22,0.90);
+    --lane:rgba(22,11,9,0.68);
+    --well:rgba(13,6,5,0.74);
+    --pill:rgba(255,238,232,0.06);
+    --pill-hi:rgba(206,142,96,0.24);
+    --line:rgba(235,212,204,0.13);
+    --line-soft:rgba(235,212,204,0.08);
+    --line-strong:rgba(212,146,98,0.58);
+    --ink:#f4eae2;--silver:#ddd5cf;--muted:#ad968c;
+    --bronze:#ce8e60;--bronze-hi:#e2a67a;--bronze-dk:#1e0f0c;
+    --wood-a:#703328;--wood-b:#481f18;
+    --ring-dark:#0d0403;--ring-light:#964939;--grain-op:0.52;
+    --live:#76b383;--warn:#daa35d;--danger:#cf705f;
+    --wave-l:#dfd8d3;--wave-r:#d89769;--wave-grid:rgba(235,212,204,0.09);
+    --shadow:rgba(0,0,0,0.58);
+    --menu-bg:rgba(33,18,15,0.96);
+  }
+  html[data-theme="marantz"]{
+    --bg-a:#dfd5c5;--bg-b:#c1b39d;
+    --dock:rgba(238,232,221,0.90);
+    --track:rgba(234,227,215,0.86);
+    --track-head:rgba(222,213,198,0.92);
+    --lane:rgba(206,195,177,0.66);
+    --well:rgba(182,169,149,0.58);
+    --pill:rgba(52,37,25,0.06);
+    --pill-hi:rgba(156,107,54,0.22);
+    --line:rgba(58,41,26,0.16);
+    --line-soft:rgba(58,41,26,0.09);
+    --line-strong:rgba(146,96,48,0.62);
+    --ink:#281d14;--silver:#3d352d;--muted:#6c5e4e;
+    --bronze:#a16c34;--bronze-hi:#b87e42;--bronze-dk:#fbf6ee;
+    --wood-a:#7a5133;--wood-b:#573822;
+    --ring-dark:#8e7255;--ring-light:#fbf6ee;--grain-op:0.46;
+    --live:#3d7f4e;--warn:#a87228;--danger:#ab4834;
+    --wave-l:#4d5258;--wave-r:#9e6830;--wave-grid:rgba(52,37,25,0.12);
+    --shadow:rgba(48,32,18,0.22);
+    --menu-bg:rgba(238,232,221,0.97);
+  }
+  html[data-theme="graphite"]{
+    --bg-a:#2b2d33;--bg-b:#101114;
+    --dock:rgba(28,30,35,0.90);
+    --track:rgba(27,29,34,0.85);
+    --track-head:rgba(37,40,46,0.92);
+    --lane:rgba(17,19,22,0.70);
+    --well:rgba(10,11,13,0.74);
+    --pill:rgba(240,244,250,0.06);
+    --pill-hi:rgba(195,148,96,0.22);
+    --line:rgba(224,228,235,0.12);
+    --line-soft:rgba(224,228,235,0.07);
+    --line-strong:rgba(195,148,96,0.54);
+    --ink:#eef0f3;--silver:#cfd4dc;--muted:#939aa3;
+    --bronze:#c39460;--bronze-hi:#d9ab76;--bronze-dk:#16171a;
+    --wood-a:#5b4230;--wood-b:#38281d;
+    --ring-dark:#07080a;--ring-light:#696e77;--grain-op:0.34;
+    --live:#6fb07c;--warn:#d9a459;--danger:#c86c5a;
+    --wave-l:#cfd4dc;--wave-r:#c39460;--wave-grid:rgba(224,228,235,0.09);
+    --shadow:rgba(0,0,0,0.56);
+    --menu-bg:rgba(27,29,34,0.97);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    min-height:100vh;
+    color:var(--ink);
+    background:radial-gradient(ellipse at 32% 8%,var(--bg-a) 0%,var(--bg-b) 78%);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    overflow-x:hidden;
+    position:relative;
+    display:flex;flex-direction:column;
+  }
+  .serif{font-family:Georgia,"Times New Roman",serif}
+
+  #woodBg{
+    position:fixed;inset:0;width:100%;height:100%;
+    pointer-events:none;z-index:0;opacity:var(--grain-op);
+    transition:opacity .3s ease;
+  }
+
+  .app-shell{
+    position:relative;z-index:1;
+    width:100%;max-width:1280px;margin:0 auto;
+    padding:14px 16px 14px;
+    display:flex;flex-direction:column;gap:12px;
+    flex:1;
+  }
+
+  /* ---- Top Audacity-Style Studio Transport & Meter Dock ---- */
+  .transport-dock{
+    position:sticky;top:10px;z-index:40;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:10px 14px;
+    border-radius:22px;
+    background:var(--dock);
+    border:1px solid var(--line);
+    box-shadow:0 16px 38px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.09);
+    -webkit-backdrop-filter:blur(16px) saturate(1.25);
+    backdrop-filter:blur(16px) saturate(1.25);
+  }
+
+  .brand-cluster{
+    display:flex;align-items:center;gap:10px;padding-right:10px;
+    border-right:1px solid var(--line-soft);flex-shrink:0;
+  }
+  .brand-logo{
+    width:38px;height:38px;border-radius:12px;object-fit:contain;
+    padding:2px;background:radial-gradient(circle,rgba(199,146,86,0.22),rgba(0,0,0,0.25));
+    border:1px solid var(--line);
+    transition:box-shadow .25s ease,border-color .25s ease;
+  }
+  .brand-logo.live{
+    border-color:var(--line-strong);
+    box-shadow:0 0 16px rgba(199,146,86,0.42);
+  }
+  .brand-text{display:flex;flex-direction:column;gap:1px}
+  .brand-name{font-size:17px;font-weight:700;letter-spacing:.16em;color:var(--ink);line-height:1.05}
+  .brand-ver{
+    font-size:10px;font-weight:600;letter-spacing:.08em;color:var(--bronze);
+  }
+
+  .transport-group{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .tr-play{
+    width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line-strong);
+    background:linear-gradient(160deg,var(--bronze-hi) 0%,var(--bronze) 65%,#8c5e2f 100%);
+    color:var(--bronze-dk);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 18px rgba(0,0,0,0.38),inset 0 1px 0 rgba(255,255,255,0.45);
+    transition:transform .14s ease,box-shadow .2s ease,background .2s ease;
+  }
+  .tr-play:hover{transform:translateY(-1px) scale(1.04)}
+  .tr-play:active{transform:scale(0.95)}
+  .tr-play.live{
+    border-color:rgba(143,211,156,0.85);
+    background:linear-gradient(160deg,#8fd39c 0%,var(--live) 70%,#41784d 100%);
+    color:#0d1f11;
+    box-shadow:0 0 18px rgba(111,176,124,0.45),inset 0 1px 0 rgba(255,255,255,0.52);
+  }
+  .tr-stop{
+    width:36px;height:36px;border-radius:50%;border:1px solid var(--line);
+    background:var(--well);color:var(--silver);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:border-color .15s ease,color .15s ease,transform .12s ease;
+  }
+  .tr-stop:hover{border-color:var(--danger);color:var(--danger)}
+  .tr-stop:active{transform:scale(0.93)}
+  .tr-pill{
+    display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;
+    border-radius:999px;border:1px solid var(--line);background:var(--pill);
+    color:var(--ink);font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;
+    transition:border-color .15s ease,background .15s ease,transform .12s ease;
+  }
+  .tr-pill:hover{border-color:var(--line-strong);background:var(--pill-hi)}
+  .tr-pill:active{transform:scale(0.96)}
+
+  /* Live Stereo L/R Peak VU Meter (Audacity hallmark) */
+  .vu-bay{
+    flex:1;min-width:190px;max-width:300px;
+    display:flex;flex-direction:column;gap:4px;
+    padding:7px 12px 6px;border-radius:16px;
+    background:var(--well);border:1px solid var(--line);
+    box-shadow:inset 0 2px 6px rgba(0,0,0,0.42);
+  }
+  .vu-row{display:flex;align-items:center;gap:7px}
+  .vu-ch{font-size:9.5px;font-weight:700;color:var(--muted);width:10px;text-align:center}
+  .vu-track{
+    position:relative;flex:1;height:8px;border-radius:999px;
+    background:rgba(255,255,255,0.06);overflow:hidden;
+  }
+  .vu-bar{
+    position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,#5da670 0%,#9ec479 52%,#d6a252 78%,#cf5e4d 100%);
+    transition:width .06s linear;
+  }
+  .vu-peak{
+    position:absolute;top:0;bottom:0;width:2px;left:0%;
+    background:var(--ink);opacity:0.85;border-radius:1px;
+    transition:left .06s linear;
+  }
+  .vu-scale{
+    display:flex;justify-content:space-between;padding-left:17px;
+    font-size:8.5px;color:var(--muted);letter-spacing:.03em;font-variant-numeric:tabular-nums;
+  }
+
+  /* Navigation Pills & Menu Button */
+  .nav-strip{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;position:relative}
+  .tab-pill{
+    position:relative;display:inline-flex;align-items:center;gap:6px;
+    height:34px;padding:0 13px;border-radius:999px;
+    border:1px solid transparent;background:var(--pill);
+    color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+    transition:all .16s ease;
+  }
+  .tab-pill:hover{color:var(--ink);background:var(--pill-hi)}
+  .tab-pill.on{
+    color:var(--ink);border-color:var(--line-strong);
+    background:linear-gradient(180deg,rgba(199,146,86,0.28),rgba(199,146,86,0.12));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.18);
+  }
+  .tab-dot{
+    width:7px;height:7px;border-radius:50%;background:var(--warn);display:none;
+    box-shadow:0 0 6px var(--warn);
+  }
+  .tab-dot.show{display:inline-block}
+
+  .menu-btn{
+    width:34px;height:34px;border-radius:50%;
+    border:1px solid var(--line);background:var(--well);color:var(--ink);
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    transition:border-color .15s ease,transform .12s ease;
+  }
+  .menu-btn:hover,.menu-btn.open{border-color:var(--line-strong)}
+  .menu-btn:active{transform:scale(0.93)}
+
+  .studio-menu{
+    display:none;position:absolute;top:calc(100% + 10px);right:0;z-index:80;
+    width:246px;padding:12px;border-radius:20px;
+    background:var(--menu-bg);border:1px solid var(--line-strong);
+    box-shadow:0 20px 44px rgba(0,0,0,0.58),inset 0 1px 0 rgba(255,255,255,0.12);
+    -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  }
+  .studio-menu.open{display:block;animation:menuIn .16s cubic-bezier(.22,1.25,.36,1)}
+  @keyframes menuIn{from{opacity:0;transform:translateY(-4px) scale(0.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .menu-lbl{font-size:10px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;padding:0 2px}
+  .theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+  .th-chip{
+    display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:12px;
+    border:1px solid var(--line);background:var(--well);color:var(--ink);
+    font-size:11.5px;font-weight:600;cursor:pointer;transition:all .14s ease;
+  }
+  .th-chip.on{border-color:var(--line-strong);background:var(--pill-hi)}
+  .swatch{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,0.35);flex-shrink:0}
+  .menu-act{
+    width:100%;display:flex;align-items:center;justify-content:space-between;
+    padding:8px 11px;border-radius:12px;border:1px solid var(--line);
+    background:var(--pill);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer;
+    margin-top:6px;transition:all .14s ease;
+  }
+  .menu-act:hover{border-color:var(--line-strong);background:var(--pill-hi)}
+
+  /* ---- Workspace Tabs ---- */
+  .tab-panel{display:none;flex-direction:column;gap:12px}
+  .tab-panel.active{display:flex;animation:fadeUp .18s ease}
+  @keyframes fadeUp{from{opacity:0.86;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ---- Audacity-Style Horizontal Track Lanes (Organic Rounded Walnut) ---- */
+  .track-card{
+    display:grid;grid-template-columns:268px minmax(0,1fr);
+    border-radius:22px;overflow:hidden;
+    background:var(--track);
+    border:1px solid var(--line);
+    box-shadow:0 14px 34px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.07);
+    -webkit-backdrop-filter:blur(14px);
+    backdrop-filter:blur(14px);
+  }
+  .track-head{
+    padding:16px 16px 15px;
+    background:linear-gradient(180deg,var(--track-head) 0%,rgba(255,255,255,0.01) 100%);
+    border-right:1px solid var(--line-soft);
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .track-meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .track-tag{
+    font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bronze);
+  }
+  .status-badge{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+    background:var(--well);border:1px solid var(--line);
+    font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--muted);white-space:nowrap;
+  }
+  .status-badge .dot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+  .status-badge.live{border-color:rgba(111,176,124,0.55);color:var(--live)}
+  .status-badge.live .dot{background:var(--live);box-shadow:0 0 7px var(--live)}
+  .status-badge.warn{border-color:rgba(217,164,89,0.55);color:var(--warn)}
+  .status-badge.warn .dot{background:var(--warn)}
+  .track-title{font-size:16px;font-weight:700;color:var(--ink);line-height:1.2}
+  .track-sub{font-size:11.5px;color:var(--muted);line-height:1.4}
+
+  .track-lane{
+    padding:15px 18px;
+    background:var(--lane);
+    display:flex;flex-direction:column;justify-content:center;gap:12px;
+    min-width:0;
+  }
+
+  /* Buttons & Inputs (Rounded Organic Studio Style) */
+  .btn-row{display:flex;flex-wrap:wrap;gap:7px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    padding:8px 14px;border-radius:999px;border:1px solid var(--line);
+    background:var(--pill);color:var(--ink);
+    font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+    transition:all .14s ease;
+  }
+  .btn:hover{border-color:var(--line-strong);background:var(--pill-hi)}
+  .btn:active{transform:scale(0.96)}
+  .btn:disabled{opacity:0.45;cursor:not-allowed}
+  .btn.primary{
+    border-color:var(--line-strong);
+    background:linear-gradient(180deg,var(--bronze-hi) 0%,var(--bronze) 100%);
+    color:var(--bronze-dk);
+    box-shadow:0 4px 12px rgba(0,0,0,0.32),inset 0 1px 0 rgba(255,255,255,0.42);
+  }
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.stop-btn{
+    border-color:rgba(200,108,90,0.52);
+    background:rgba(200,108,90,0.16);color:#f3c4ba;
+  }
+  html[data-theme="marantz"] .btn.stop-btn{color:#8c2d1b}
+  .btn.sm{padding:6px 11px;font-size:11px}
+
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field-row{display:grid;grid-template-columns:1fr 78px;gap:7px}
+  .field label{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .inp{
+    width:100%;padding:7px 12px;border-radius:14px;
+    border:1px solid var(--line);background:var(--well);color:var(--ink);
+    font-size:12.5px;outline:none;transition:border-color .15s ease;
+  }
+  .inp:focus{border-color:var(--line-strong)}
+
+  .seg-pill{
+    display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:999px;
+    background:var(--well);border:1px solid var(--line);gap:3px;
+  }
+  .seg-pill button{
+    padding:5px 8px;border-radius:999px;border:none;background:transparent;
+    color:var(--muted);font-size:11px;font-weight:600;cursor:pointer;transition:all .14s ease;
+  }
+  .seg-pill button.on{
+    background:var(--pill-hi);color:var(--ink);
+    box-shadow:inset 0 0 0 1px var(--line-strong);
+  }
+
+  .chip-row{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{
+    padding:3px 9px;border-radius:999px;border:1px solid var(--line);
+    background:var(--well);font-size:10px;font-weight:600;color:var(--silver);
+  }
+  .chip.on{border-color:rgba(111,176,124,0.52);color:var(--live)}
+
+  /* ---- Master Stereo Waveform Timeline (Audacity Core) ---- */
+  .wave-wrap{
+    position:relative;border-radius:16px;overflow:hidden;
+    background:var(--well);border:1px solid var(--line);
+    box-shadow:inset 0 2px 8px rgba(0,0,0,0.45);
+  }
+  #waveCanvas{display:block;width:100%;height:122px}
+  .master-stats{
+    display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--muted);
+  }
+  .master-stats strong{color:var(--ink);font-weight:600}
+
+  /* ---- Web Player QR Lane ---- */
+  .web-lane-grid{
+    display:flex;align-items:center;gap:20px;flex-wrap:wrap;
+  }
+  .qr-frame{
+    width:158px;height:158px;border-radius:18px;padding:10px;flex-shrink:0;
+    background:#ffffff;border:2px solid rgba(255,255,255,0.88);
+    box-shadow:0 10px 26px rgba(0,0,0,0.38);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .qr-frame.standby{
+    background:var(--well);border:1.5px dashed var(--line-strong);
+    color:var(--muted);flex-direction:column;gap:7px;text-align:center;
+    font-size:11px;padding:14px;
+  }
+  .qr-frame svg{width:100%;height:100%;display:block}
+  .url-info{flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px}
+  .url-primary{
+    font-size:18px;font-weight:700;color:var(--ink);letter-spacing:.01em;
+    word-break:break-all;
+  }
+  .url-list{display:flex;flex-direction:column;gap:4px}
+  .url-item{
+    display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;
+    font-size:12px;color:var(--silver);
+  }
+  .url-tag{
+    padding:2px 8px;border-radius:999px;background:var(--pill-hi);
+    border:1px solid var(--line-strong);color:var(--bronze);
+    font-size:10px;font-weight:700;letter-spacing:.04em;
+  }
+  .url-tag.usb{color:var(--live);border-color:rgba(111,176,124,0.52);background:rgba(111,176,124,0.12)}
+
+  /* ---- Store Download QR Cards (VBAN & SonoBus Android + iOS) ---- */
+  .store-grid{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
+  }
+  .store-card{
+    display:flex;align-items:center;gap:14px;
+    padding:12px 14px;border-radius:18px;
+    background:var(--track);border:1px solid var(--line);
+    transition:border-color .16s ease,transform .14s ease;
+  }
+  .store-card:hover{border-color:var(--line-strong)}
+  .store-qr{
+    width:108px;height:108px;border-radius:14px;padding:7px;flex-shrink:0;
+    background:#ffffff;box-shadow:0 6px 16px rgba(0,0,0,0.34);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .store-qr svg{width:100%;height:100%;display:block}
+  .store-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .store-os{
+    display:inline-flex;align-items:center;gap:5px;width:fit-content;
+    padding:2px 9px;border-radius:999px;
+    background:var(--pill-hi);border:1px solid var(--line-strong);
+    font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--bronze);
+  }
+  .store-name{font-size:13.5px;font-weight:700;color:var(--ink)}
+  .store-note{font-size:11px;color:var(--muted);line-height:1.35}
+
+  /* ---- Receiver / Multi-Output / Setup Helpers ---- */
+  .toggle-pill{
+    display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+    font-size:12px;color:var(--ink);font-weight:500;
+    padding:7px 12px;border-radius:999px;background:var(--well);border:1px solid var(--line);
+    width:fit-content;
+  }
+  .toggle-pill input{accent-color:var(--bronze);width:14px;height:14px;cursor:pointer}
+  .guide-list{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--silver);line-height:1.45}
+  .guide-step{
+    display:flex;align-items:flex-start;gap:9px;
+    padding:8px 12px;border-radius:14px;background:var(--track);border:1px solid var(--line-soft);
+  }
+  .guide-num{
+    width:20px;height:20px;border-radius:50%;flex-shrink:0;
+    background:var(--pill-hi);border:1px solid var(--line-strong);
+    color:var(--bronze);font-size:10.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .cleanup-out{
+    padding:10px 12px;border-radius:14px;background:var(--well);border:1px solid var(--line);
+    font-family:Consolas,monospace;font-size:11px;color:var(--silver);
+    white-space:pre-wrap;max-height:140px;overflow-y:auto;display:none;
+  }
+  .cleanup-out.show{display:block}
+
+  .setup-list{display:flex;flex-direction:column;gap:9px}
+  .setup-row{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:12px 15px;border-radius:18px;background:var(--track);border:1px solid var(--line);
+  }
+  .setup-info{flex:1;min-width:220px;display:flex;flex-direction:column;gap:3px}
+  .setup-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;font-weight:700;color:var(--ink)}
+  .setup-desc{font-size:11.5px;color:var(--muted)}
+  .setup-path{font-size:10.5px;color:var(--silver);opacity:0.8;word-break:break-all}
+
+  /* ---- Bottom Status Bar & Collapsible Log Drawer ---- */
+  .footer-bar{
+    margin-top:auto;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:9px 16px;border-radius:18px;
+    background:var(--dock);border:1px solid var(--line);
+    font-size:11.5px;color:var(--muted);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  }
+  .footer-msg{color:var(--ink);font-weight:500;flex:1;min-width:180px}
+  .log-drawer{
+    display:none;border-radius:18px;padding:12px 15px;
+    background:var(--well);border:1px solid var(--line);
+    font-family:Consolas,monospace;font-size:11px;color:var(--silver);
+    max-height:160px;overflow-y:auto;line-height:1.5;
+  }
+  .log-drawer.open{display:block}
+  .log-line{border-bottom:1px solid var(--line-soft);padding:2px 0}
+  .log-line:last-child{border-bottom:none}
+
+  @media (max-width:960px){
+    .track-card{grid-template-columns:1fr}
+    .track-head{border-right:none;border-bottom:1px solid var(--line-soft)}
+    .store-grid{grid-template-columns:1fr}
+    .vu-bay{max-width:none;order:4;flex-basis:100%}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="woodBg" aria-hidden="true"></canvas>
+
+<div class="app-shell">
+
+  <!-- ===================== AUDACITY-STYLE TOP TRANSPORT DOCK ===================== -->
+  <header class="transport-dock">
+    <div class="brand-cluster">
+      <img id="brandLogo" class="brand-logo" src="/logo.png" alt="Resonix">
+      <div class="brand-text">
+        <span class="brand-name serif">RESONIX</span>
+        <span id="brandVer" class="brand-ver">Studio v7.1</span>
+      </div>
+    </div>
+
+    <div class="transport-group" aria-label="Kontrol siaran">
+      <button id="topPlayBtn" class="tr-play" type="button" title="Mulai / Hentikan Siaran Web">
+        <svg id="topPlayIco" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </button>
+      <button id="topStopAllBtn" class="tr-stop" type="button" title="Hentikan Semua">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+      </button>
+      <button id="topUsbBtn" class="tr-pill" type="button" title="Aktifkan Jalur Kabel USB">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="2"/><path d="M10 9v9"/><path d="M10 14l5-3v-3"/><path d="M10 16l-5-3v-2"/><circle cx="15" cy="6" r="1.5"/><rect x="3.5" y="8" width="3" height="3" rx="0.5"/></svg>
+        <span>USB Kabel</span>
+      </button>
+    </div>
+
+    <div class="vu-bay" aria-label="Level audio stereo">
+      <div class="vu-row">
+        <span class="vu-ch">L</span>
+        <div class="vu-track"><div id="vuBarL" class="vu-bar"></div><div id="vuPkL" class="vu-peak"></div></div>
+      </div>
+      <div class="vu-row">
+        <span class="vu-ch">R</span>
+        <div class="vu-track"><div id="vuBarR" class="vu-bar"></div><div id="vuPkR" class="vu-peak"></div></div>
+      </div>
+      <div class="vu-scale"><span>-48</span><span>-24</span><span>-12</span><span>-6</span><span>0 dB</span></div>
+    </div>
+
+    <nav class="nav-strip" aria-label="Ruang kerja">
+      <button class="tab-pill on" type="button" data-tab="tx">Transmitter</button>
+      <button class="tab-pill" type="button" data-tab="rx">Receiver</button>
+      <button class="tab-pill" type="button" data-tab="multi">Multi-Output</button>
+      <button class="tab-pill" type="button" data-tab="setup">Setup <span id="setupTabDot" class="tab-dot"></span></button>
+      <button id="menuBtn" class="menu-btn" type="button" aria-label="Pengaturan Studio" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <line x1="4" y1="17" x2="20" y2="17"/>
+        </svg>
+      </button>
+
+      <div id="studioMenu" class="studio-menu" role="menu">
+        <div class="menu-lbl">Tema Studio</div>
+        <div class="theme-grid">
+          <button class="th-chip on" type="button" data-theme="walnut"><span class="swatch" style="background:linear-gradient(135deg,#6f482c,#c79256)"></span>Walnut</button>
+          <button class="th-chip" type="button" data-theme="mahogany"><span class="swatch" style="background:linear-gradient(135deg,#6a2d24,#ce8e60)"></span>Mahogany</button>
+          <button class="th-chip" type="button" data-theme="marantz"><span class="swatch" style="background:linear-gradient(135deg,#e8e1d5,#5e3e27)"></span>Marantz</button>
+          <button class="th-chip" type="button" data-theme="graphite"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span>Graphite</button>
+        </div>
+        <button id="toggleLogBtn" class="menu-act" type="button"><span>Log Aktivitas</span><span id="logToggleState" style="color:var(--bronze);font-size:11px">Tutup</span></button>
+        <button id="refreshStateBtn" class="menu-act" type="button"><span>Segarkan Status</span><span style="color:var(--muted);font-size:11px">&#8635;</span></button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ===================== TAB 1: TRANSMITTER (Laptop -> HP) ===================== -->
+  <section id="tab-tx" class="tab-panel active">
+
+    <!-- Master Output Waveform Track (Audacity Signature Track) -->
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Master Monitor</span>
+          <span id="masterBadge" class="status-badge"><span class="dot"></span><span>Standby</span></span>
+        </div>
+        <div id="masterDevName" class="track-title">Audio Laptop</div>
+        <div id="masterMeta" class="track-sub">Tekan tombol Play di atas untuk memantau &amp; menyiarkan audio ke HP.</div>
+      </div>
+      <div class="track-lane">
+        <div class="wave-wrap">
+          <canvas id="waveCanvas" width="900" height="122"></canvas>
+        </div>
+        <div class="master-stats">
+          <span>Format: <strong id="statRate">48.0 kHz &middot; 2 ch</strong></span>
+          <span>Mode: <strong id="statMode">Stereo</strong></span>
+          <span>Pendengar: <strong id="statListeners">0</strong></span>
+          <span>VBAN: <strong id="statVban">Mati</strong></span>
+        </div>
+      </div>
+    </article>
+
+    <!-- Track 1: Web Player (QR / USB) -->
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Track 1 &middot; Browser</span>
+          <span id="webBadge" class="status-badge"><span class="dot"></span><span>Mati</span></span>
+        </div>
+        <div class="track-title">Web Player (QR / USB)</div>
+        <div class="track-sub">Tanpa instal aplikasi di HP. Mendukung PCM 3D, Stream lossless, dan WebRTC.</div>
+        <div class="btn-row">
+          <button id="webToggleBtn" class="btn primary" type="button">Mulai Siaran</button>
+          <button id="webUsbBtn" class="btn sm" type="button">USB ADB</button>
+          <button id="webCopyBtn" class="btn sm" type="button" disabled>Salin URL</button>
+          <button id="webOpenBtn" class="btn sm" type="button" disabled>Buka</button>
+        </div>
+        <div class="chip-row">
+          <span class="chip on">PCM 3D</span>
+          <span id="chipStream" class="chip">Stream FLAC/ALAC</span>
+          <span id="chipWebrtc" class="chip">WebRTC</span>
+        </div>
+      </div>
+      <div class="track-lane">
+        <div class="web-lane-grid">
+          <div id="webQrBox" class="qr-frame standby">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:.65"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3z"/><path d="M18 18h3v3h-3z"/><path d="M14 21h3"/></svg>
+            <span>QR muncul saat siaran aktif</span>
+          </div>
+          <div class="url-info">
+            <div id="webPrimaryUrl" class="url-primary">Siaran belum aktif</div>
+            <div id="webAltUrls" class="url-list">
+              <div class="url-item">Arahkan kamera HP Android atau iOS ke QR code setelah tombol <strong>Mulai Siaran</strong> ditekan.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Track 2: VBAN UDP (6980) + Verified Android & iOS Download QRs -->
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Track 2 &middot; VBAN UDP</span>
+          <span id="vbanBadge" class="status-badge"><span class="dot"></span><span>Mati</span></span>
+        </div>
+        <div class="track-title">VBAN Streamer</div>
+        <div class="field">
+          <label for="vbanIp">IP HP Tujuan</label>
+          <input id="vbanIp" class="inp" type="text" placeholder="192.168.1.10">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="vbanStream">Nama Stream</label>
+            <input id="vbanStream" class="inp" type="text" value="Resonix">
+          </div>
+          <div class="field">
+            <label for="vbanPort">Port</label>
+            <input id="vbanPort" class="inp" type="number" value="6980">
+          </div>
+        </div>
+        <div class="seg-pill" role="group" aria-label="Bit depth VBAN">
+          <button id="vbanBit24" class="on" type="button" data-bits="24">24-bit</button>
+          <button id="vbanBit16" type="button" data-bits="16">16-bit</button>
+        </div>
+        <button id="vbanToggleBtn" class="btn primary" type="button">Kirim VBAN</button>
+      </div>
+      <div class="track-lane">
+        <div class="store-grid">
+          <div class="store-card">
+            <div id="qrVbanAndroid" class="store-qr"></div>
+            <div class="store-meta">
+              <span class="store-os">Android &middot; Play Store</span>
+              <div class="store-name">VBAN Receptor Lite</div>
+              <div class="store-note">Gratis &middot; Terima audio PCM tanpa kompresi lewat Wi-Fi.</div>
+              <button class="btn sm" type="button" data-store-key="vban" data-store-plat="android">Buka Store</button>
+            </div>
+          </div>
+          <div class="store-card">
+            <div id="qrVbanIos" class="store-qr"></div>
+            <div class="store-meta">
+              <span class="store-os">iOS &middot; App Store</span>
+              <div class="store-name">VBAN Receptor Lite</div>
+              <div class="store-note">Gratis &middot; Atur nama stream <strong>Resonix</strong> dan port <strong>6980</strong>.</div>
+              <button class="btn sm" type="button" data-store-key="vban" data-store-plat="ios">Buka Store</button>
+            </div>
+          </div>
+        </div>
+        <div id="vbanInfoLine" class="track-sub">Tautan resmi VB-Audio terverifikasi langsung. Scan QR dari kamera HP untuk mengunduh.</div>
+      </div>
+    </article>
+
+    <!-- Track 3: SonoBus P2P + Verified Android & iOS Download QRs -->
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Track 3 &middot; P2P Lossless</span>
+          <span id="sbBadge" class="status-badge"><span class="dot"></span><span>Cek...</span></span>
+        </div>
+        <div class="track-title">SonoBus P2P</div>
+        <div class="track-sub">Audio P2P lossless latensi sangat rendah untuk LAN lokal &amp; Private Group.</div>
+        <div class="btn-row">
+          <button id="sbActionBtn" class="btn primary" type="button">Buka SonoBus</button>
+        </div>
+      </div>
+      <div class="track-lane">
+        <div class="store-grid">
+          <div class="store-card">
+            <div id="qrSbAndroid" class="store-qr"></div>
+            <div class="store-meta">
+              <span class="store-os">Android &middot; Play Store</span>
+              <div class="store-name">SonoBus</div>
+              <div class="store-note">Gratis &middot; Pilih <strong>Private Group</strong> di LAN yang sama.</div>
+              <button class="btn sm" type="button" data-store-key="sonobus" data-store-plat="android">Buka Store</button>
+            </div>
+          </div>
+          <div class="store-card">
+            <div id="qrSbIos" class="store-qr"></div>
+            <div class="store-meta">
+              <span class="store-os">iOS &middot; App Store</span>
+              <div class="store-name">SonoBus</div>
+              <div class="store-note">Gratis &middot; Ubah kualitas ke <strong>PCM 24-bit Lossless</strong>.</div>
+              <button class="btn sm" type="button" data-store-key="sonobus" data-store-plat="ios">Buka Store</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+  </section>
+
+  <!-- ===================== TAB 2: RECEIVER (HP -> Laptop) ===================== -->
+  <section id="tab-rx" class="tab-panel">
+
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Track 1 &middot; Bluetooth</span>
+          <span id="btBadge" class="status-badge"><span class="dot"></span><span>Cek...</span></span>
+        </div>
+        <div class="track-title">Bluetooth Audio Receiver</div>
+        <div class="track-sub">Terima suara HP langsung ke speaker / headset laptop lewat Bluetooth bawaan Windows.</div>
+        <button id="btLaunchBtn" class="btn primary" type="button">Buka Bluetooth Receiver</button>
+      </div>
+      <div class="track-lane">
+        <div class="guide-list">
+          <div class="guide-step"><span class="guide-num">1</span><span>Pastikan HP sudah dipasangkan ke Bluetooth laptop.</span></div>
+          <div class="guide-step"><span class="guide-num">2</span><span>Klik <strong>Buka Bluetooth Receiver</strong>, pilih HP Anda, lalu tekan <strong>Open Connection</strong>.</span></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Track 2 &middot; Wi-Fi / Hotspot</span>
+          <span id="wifiRxBadge" class="status-badge"><span class="dot"></span><span>Mati</span></span>
+        </div>
+        <div class="track-title">Hotspot / Wi-Fi Audio</div>
+        <div class="track-sub">Latensi lebih rendah &amp; stabil di jaringan 5 GHz atau Hotspot laptop.</div>
+        <button id="wifiRxToggleBtn" class="btn primary" type="button">Sambungkan Audio HP</button>
+      </div>
+      <div class="track-lane">
+        <label class="toggle-pill"><input id="rxMuteChk" type="checkbox"> <span>Senyapkan speaker HP saat tersambung</span></label>
+        <div id="wifiRxInfo" class="track-sub">Default: speaker HP tetap menyala (cocok sambil pakai headset di laptop). Aktifkan Wireless Debugging di HP sebelum menyambungkan.</div>
+      </div>
+    </article>
+
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Track 3 &middot; Pairing</span>
+          <span class="status-badge"><span class="dot"></span><span>Nirkabel</span></span>
+        </div>
+        <div class="track-title">Pair Nirkabel 6-Digit</div>
+        <div class="track-sub">Pasangkan Android tanpa kabel lewat menu Wireless Debugging.</div>
+      </div>
+      <div class="track-lane">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px">
+          <div class="field">
+            <label for="pairAddr">IP:Port Pairing</label>
+            <input id="pairAddr" class="inp" type="text" placeholder="192.168.1.12:37123">
+          </div>
+          <div class="field">
+            <label for="pairCode">Kode 6 Digit</label>
+            <input id="pairCode" class="inp" type="text" maxlength="6" placeholder="123456">
+          </div>
+          <div class="field">
+            <label for="connectAddr">IP:Port Koneksi (Opsional)</label>
+            <input id="connectAddr" class="inp" type="text" placeholder="Otomatis via mDNS">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="pairSubmitBtn" class="btn primary" type="button">Pair &amp; Sambungkan</button>
+        </div>
+      </div>
+    </article>
+
+  </section>
+
+  <!-- ===================== TAB 3: MULTI-OUTPUT (TWS + Kabel) ===================== -->
+  <section id="tab-multi" class="tab-panel">
+
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Mixer &middot; A1&ndash;A5</span>
+          <span id="vmBadge" class="status-badge"><span class="dot"></span><span>Cek...</span></span>
+        </div>
+        <div class="track-title">Voicemeeter Potato</div>
+        <div class="track-sub">Kirim suara laptop ke TWS + headset kabel + speaker lain secara bersamaan.</div>
+        <button id="vmActionBtn" class="btn primary" type="button">Buka Voicemeeter</button>
+      </div>
+      <div class="track-lane">
+        <div id="vmDetails" class="track-sub">Memeriksa status Voicemeeter...</div>
+        <div class="guide-list">
+          <div class="guide-step"><span class="guide-num">1</span><span>Di Windows Sound Output, pilih <strong>Voicemeeter Input</strong> sebagai output utama.</span></div>
+          <div class="guide-step"><span class="guide-num">2</span><span>Di Voicemeeter Potato, atur <strong>A1</strong> ke headset kabel, lalu <strong>A2&ndash;A5</strong> ke TWS lainnya.</span></div>
+          <div class="guide-step"><span class="guide-num">3</span><span>Nyalakan tombol <strong>A1</strong> dan <strong>A2</strong> pada kolom Virtual Input agar semua headset bersuara bareng.</span></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Utilitas Windows</span>
+          <span class="status-badge"><span class="dot"></span><span>VAIO</span></span>
+        </div>
+        <div class="track-title">Perapihan Jalur Sound</div>
+        <div class="track-sub">Sembunyikan jalur virtual duplikat agar menu suara Windows tetap rapi dan ringkas.</div>
+      </div>
+      <div class="track-lane">
+        <div class="btn-row">
+          <button id="cleanVaioBtn" class="btn primary" type="button">Rapikan Jalur VAIO</button>
+          <button id="restoreVaioBtn" class="btn" type="button">Pulihkan Semua Jalur</button>
+        </div>
+        <pre id="cleanupOut" class="cleanup-out"></pre>
+      </div>
+    </article>
+
+  </section>
+
+  <!-- ===================== TAB 4: SETUP & KOMPONEN ===================== -->
+  <section id="tab-setup" class="tab-panel">
+
+    <article class="track-card">
+      <div class="track-head">
+        <div class="track-meta">
+          <span class="track-tag">Setup Wizard</span>
+          <span id="setupBadge" class="status-badge"><span class="dot"></span><span>Memeriksa</span></span>
+        </div>
+        <div class="track-title">Komponen &amp; Dependensi</div>
+        <div class="track-sub">Semua komponen inti &amp; pendukung diperiksa di sini. Komponen sistem meminta izin Administrator (UAC).</div>
+        <div class="btn-row">
+          <button id="setupCheckBtn" class="btn" type="button">Cek Ulang</button>
+          <button id="setupInstallReqBtn" class="btn primary" type="button">Pasang Semua Wajib</button>
+          <button id="setupContinueBtn" class="btn" type="button">Lanjut ke Studio</button>
+        </div>
+      </div>
+      <div class="track-lane">
+        <div id="setupList" class="setup-list"></div>
+      </div>
+    </article>
+
+  </section>
+
+  <!-- ===================== BOTTOM LOG DRAWER & FOOTER ===================== -->
+  <div id="logDrawer" class="log-drawer" aria-live="polite"></div>
+  <footer class="footer-bar">
+    <span id="footerMsg" class="footer-msg">Resonix Studio siap digunakan.</span>
+    <span style="color:var(--muted)">Resonix v7.1</span>
+  </footer>
+
+</div>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const woodBg = document.getElementById('woodBg');
+  const waveCanvas = document.getElementById('waveCanvas');
+  const wctx = waveCanvas.getContext('2d');
+
+  let state = null;
+  let vbanBits = 24;
+  let activeTab = 'tx';
+  let logLines = [];
+  let pkHoldL = 0, pkHoldR = 0;
+  let smoothL = 0, smoothR = 0;
+  let meterActive = false;
+
+  // Scrolling stereo waveform ring buffer (Audacity-style envelopes)
+  const WAVE_HIST = 180;
+  const waveHistL = new Float32Array(WAVE_HIST);
+  const waveHistR = new Float32Array(WAVE_HIST);
+  let waveWriteIdx = 0;
+  let phase = 0;
+
+  function cssVar(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function addLog(msg) {
+    const t = new Date();
+    const ts = [t.getHours(), t.getMinutes(), t.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+    logLines.unshift(`[${ts}] ${msg}`);
+    if (logLines.length > 60) logLines.length = 60;
+    const footerMsg = document.getElementById('footerMsg');
+    if (footerMsg) footerMsg.textContent = msg;
+    const drawer = document.getElementById('logDrawer');
+    if (drawer) {
+      drawer.innerHTML = logLines.map(ln => `<div class="log-line">${escapeHtml(ln)}</div>`).join('');
+    }
+  }
+
+  // ---- Organic Curved Walnut Wood Grain + Concentric Tree-Ring Canvas ----
+  function drawWoodGrain() {
+    if (!woodBg) return;
+    const vw = Math.max(480, window.innerWidth || 1220);
+    const vh = Math.max(360, window.innerHeight || 780);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    woodBg.width = Math.round(vw * dpr);
+    woodBg.height = Math.round(vh * dpr);
+    const g = woodBg.getContext('2d');
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, vw, vh);
+
+    const dark = cssVar('--ring-dark') || '#0b0704';
+    const light = cssVar('--ring-light') || '#95643c';
+
+    // Flowing organic horizontal walnut grain fibers (cathedral curves)
+    const rows = 44;
+    for (let i = 0; i < rows; i++) {
+      const yBase = (i / (rows - 1)) * vh;
+      const isDark = (i % 2 === 0);
+      g.beginPath();
+      for (let x = 0; x <= vw; x += 28) {
+        const dx1 = (x - vw * 0.28) / 360;
+        const dy1 = (yBase - vh * 0.34) / 180;
+        const knot1 = Math.exp(-(dx1 * dx1 + dy1 * dy1)) * 34 * (yBase > vh * 0.34 ? 1 : -1);
+        const dx2 = (x - vw * 0.80) / 300;
+        const dy2 = (yBase - vh * 0.78) / 160;
+        const knot2 = Math.exp(-(dx2 * dx2 + dy2 * dy2)) * 28 * (yBase > vh * 0.78 ? 1 : -1);
+        const ripple = Math.sin(x * 0.0052 + i * 0.26) * 14 + Math.cos(x * 0.011 - i * 0.14) * 5;
+        const y = yBase + ripple + knot1 + knot2;
+        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.strokeStyle = isDark ? dark : light;
+      g.lineWidth = isDark ? (2.8 + (i % 3) * 1.1) : (1.2 + (i % 2) * 0.7);
+      g.globalAlpha = isDark ? 0.32 : 0.18;
+      g.stroke();
+    }
+
+    // Two soft organic tree-knot whorls
+    function whorl(cx, cy, maxR, count, seed, alpha) {
+      let r = 8;
+      for (let i = 0; i < count && r < maxR; i++) {
+        r += 9 + 6.5 * (0.5 + 0.5 * Math.sin(i * 0.78 + seed)) + i * 0.28;
+        g.beginPath();
+        for (let s = 0; s <= 72; s++) {
+          const th = (s / 72) * Math.PI * 2;
+          const w = 1 + 0.06 * Math.sin(2 * th + seed + i * 0.04) + 0.036 * Math.cos(3 * th - seed + i * 0.05) + 0.018 * Math.sin(5 * th + i * 0.07);
+          const x = cx + Math.cos(th) * r * w * 1.38;
+          const y = cy + Math.sin(th) * r * w * 0.78;
+          if (s === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.closePath();
+        const isD = (i % 2 === 0);
+        g.strokeStyle = isD ? dark : light;
+        g.lineWidth = isD ? 2.4 : 1.1;
+        g.globalAlpha = alpha * (isD ? 0.42 : 0.22);
+        g.stroke();
+      }
+    }
+    whorl(vw * 0.28, vh * 0.34, 340, 26, 0.5, 0.9);
+    whorl(vw * 0.80, vh * 0.78, 280, 22, 2.2, 0.75);
+    g.globalAlpha = 1;
+  }
+
+  function applyTheme(name) {
+    const allowed = ['walnut', 'mahogany', 'marantz', 'graphite'];
+    const th = allowed.includes(name) ? name : 'walnut';
+    root.setAttribute('data-theme', th);
+    document.querySelectorAll('.th-chip').forEach(b => b.classList.toggle('on', b.dataset.theme === th));
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', th === 'marantz' ? '#dfd5c5' : th === 'mahogany' ? '#1c100e' : th === 'graphite' ? '#18191d' : '#17110d');
+    try { localStorage.setItem('resonix_studio_theme', th); } catch (_) {}
+    drawWoodGrain();
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-pill').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+  }
+
+  async function api(method, path, body) {
+    const opts = { method, headers: {} };
+    if (body !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    const r = await fetch(path, opts);
+    return await r.json();
+  }
+
+  function setBadge(el, kind, text) {
+    if (!el) return;
+    el.className = 'status-badge' + (kind === 'live' ? ' live' : kind === 'warn' ? ' warn' : '');
+    el.innerHTML = `<span class="dot"></span><span>${escapeHtml(text)}</span>`;
+  }
+
+  function renderState(s) {
+    state = s;
+    const ver = document.getElementById('brandVer');
+    if (ver) ver.textContent = 'Studio v' + (s.version || '7.1');
+
+    const w = s.web || {};
+    const v = s.vban || {};
+    const wf = s.wifiRx || {};
+    const vm = s.voicemeeter || {};
+    const sb = s.sonobus || {};
+    const bt = s.btReceiver || {};
+    const prereqs = Array.isArray(s.prereqs) ? s.prereqs : [];
+    const missingReq = prereqs.filter(p => p.required && !p.installed).length;
+
+    // Top transport play button
+    const topPlay = document.getElementById('topPlayBtn');
+    const topPlayIco = document.getElementById('topPlayIco');
+    const brandLogo = document.getElementById('brandLogo');
+    topPlay.classList.toggle('live', !!w.running);
+    brandLogo.classList.toggle('live', !!w.running);
+    topPlayIco.innerHTML = w.running
+      ? '<rect x="5" y="5" width="14" height="14" rx="2.5"/>'
+      : '<polygon points="6 4 20 12 6 20 6 4"/>';
+
+    // Master monitor track
+    setBadge(document.getElementById('masterBadge'), w.running ? 'live' : '', w.running ? 'LIVE' : 'Standby');
+    document.getElementById('masterDevName').textContent = w.running ? (w.device || 'Audio Laptop') : 'Audio Laptop';
+    document.getElementById('masterMeta').textContent = w.running
+      ? 'Menyiarkan audio secara real-time. Scan QR di bawah untuk mendengarkan di HP.'
+      : 'Tekan tombol Play di atas untuk memantau & menyiarkan audio ke HP.';
+    document.getElementById('statRate').textContent = `${((w.sampleRate || 48000) / 1000).toFixed(1)} kHz · ${w.channels || 2} ch`;
+    document.getElementById('statMode').textContent = (w.mode || 'stereo').replace(/^./, c => c.toUpperCase());
+    document.getElementById('statListeners').textContent = String(w.listeners || 0);
+    document.getElementById('statVban').textContent = v.active ? `${v.target}:${v.port}` : 'Mati';
+
+    // Track 1: Web Player
+    setBadge(document.getElementById('webBadge'), w.running ? 'live' : '', w.running ? 'Aktif' : 'Mati');
+    const wtBtn = document.getElementById('webToggleBtn');
+    wtBtn.textContent = w.running ? 'Hentikan' : 'Mulai Siaran';
+    wtBtn.className = 'btn ' + (w.running ? 'stop-btn' : 'primary');
+    document.getElementById('webCopyBtn').disabled = !w.running;
+    document.getElementById('webOpenBtn').disabled = !w.running;
+    document.getElementById('chipStream').classList.toggle('on', !!w.ffmpeg);
+    document.getElementById('chipWebrtc').classList.toggle('on', !!w.webrtc);
+
+    const qrBox = document.getElementById('webQrBox');
+    const primUrl = document.getElementById('webPrimaryUrl');
+    const altUrls = document.getElementById('webAltUrls');
+    if (w.running && w.url) {
+      qrBox.className = 'qr-frame';
+      if (qrBox.dataset.url !== w.url && w.qrSvg) {
+        qrBox.innerHTML = w.qrSvg;
+        qrBox.dataset.url = w.url;
+      }
+      primUrl.textContent = w.url;
+      const lines = [];
+      const ips = Array.isArray(w.ips) ? w.ips : [];
+      ips.forEach((pair, idx) => {
+        const ip = pair[0], lbl = pair[1] || 'LAN';
+        if (idx === 0) {
+          lines.push(`<div class="url-item"><span class="url-tag">${escapeHtml(lbl)}</span><span>Utama untuk kamera HP Android &amp; iOS</span></div>`);
+        } else {
+          lines.push(`<div class="url-item"><span class="url-tag">${escapeHtml(lbl)}</span><span>http://${escapeHtml(ip)}:${w.port}</span></div>`);
+        }
+      });
+      if (s.usbUrl) {
+        lines.push(`<div class="url-item"><span class="url-tag usb">USB ADB</span><span>${escapeHtml(s.usbUrl)}</span></div>`);
+      }
+      altUrls.innerHTML = lines.join('');
+    } else {
+      qrBox.className = 'qr-frame standby';
+      qrBox.dataset.url = '';
+      qrBox.innerHTML = '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:.65"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3z"/><path d="M18 18h3v3h-3z"/><path d="M14 21h3"/></svg><span>QR muncul saat siaran aktif</span>';
+      primUrl.textContent = 'Siaran belum aktif';
+      altUrls.innerHTML = '<div class="url-item">Arahkan kamera HP Android atau iOS ke QR code setelah tombol <strong>Mulai Siaran</strong> ditekan.</div>';
+    }
+
+    // Track 2: VBAN
+    setBadge(document.getElementById('vbanBadge'), v.active ? 'live' : '', v.active ? 'Live UDP' : 'Mati');
+    const vbBtn = document.getElementById('vbanToggleBtn');
+    vbBtn.textContent = v.active ? 'Hentikan VBAN' : 'Kirim VBAN';
+    vbBtn.className = 'btn ' + (v.active ? 'stop-btn' : 'primary');
+    const vbanIpInp = document.getElementById('vbanIp');
+    if (!vbanIpInp.value && s.lastIp) vbanIpInp.value = s.lastIp;
+    document.getElementById('vbanInfoLine').textContent = v.active
+      ? `Mengirim PCM ${v.bits}-bit ke ${v.target}:${v.port} (stream "${v.stream}").`
+      : 'Tautan resmi VB-Audio terverifikasi langsung. Scan QR dari kamera HP untuk mengunduh.';
+
+    // Store QR SVGs (inject once)
+    const apps = s.storeApps || {};
+    if (apps.vban) {
+      const aEl = document.getElementById('qrVbanAndroid');
+      const iEl = document.getElementById('qrVbanIos');
+      if (aEl && !aEl.innerHTML) aEl.innerHTML = apps.vban.android_svg || '';
+      if (iEl && !iEl.innerHTML) iEl.innerHTML = apps.vban.ios_svg || '';
+    }
+    if (apps.sonobus) {
+      const aEl = document.getElementById('qrSbAndroid');
+      const iEl = document.getElementById('qrSbIos');
+      if (aEl && !aEl.innerHTML) aEl.innerHTML = apps.sonobus.android_svg || '';
+      if (iEl && !iEl.innerHTML) iEl.innerHTML = apps.sonobus.ios_svg || '';
+    }
+
+    // Track 3: SonoBus
+    setBadge(document.getElementById('sbBadge'), sb.installed ? 'live' : 'warn', sb.installed ? 'Terpasang' : 'Belum Ada');
+    const sbBtn = document.getElementById('sbActionBtn');
+    sbBtn.textContent = sb.installed ? 'Buka SonoBus' : 'Pasang SonoBus (UAC)';
+    sbBtn.dataset.installed = sb.installed ? '1' : '0';
+
+    // Receiver Tab
+    setBadge(document.getElementById('btBadge'), bt.installed ? 'live' : 'warn', bt.installed ? 'Siap' : 'Belum Ada');
+    document.getElementById('btLaunchBtn').textContent = bt.installed ? 'Buka Bluetooth Receiver' : 'Buka Microsoft Store';
+    document.getElementById('btLaunchBtn').dataset.installed = bt.installed ? '1' : '0';
+
+    setBadge(document.getElementById('wifiRxBadge'), wf.running ? 'live' : '', wf.running ? 'LIVE' : 'Mati');
+    const wrBtn = document.getElementById('wifiRxToggleBtn');
+    wrBtn.textContent = wf.running ? 'Hentikan Audio HP' : 'Sambungkan Audio HP';
+    wrBtn.className = 'btn ' + (wf.running ? 'stop-btn' : 'primary');
+    if (wf.running) {
+      document.getElementById('wifiRxInfo').textContent = `Tersambung ke ${wf.serial} · ${wf.band} · buffer ${wf.buf} · ${wf.spk}.`;
+    }
+
+    // Multi-Output Tab
+    setBadge(document.getElementById('vmBadge'), vm.running ? 'live' : (vm.installed ? '' : 'warn'), vm.running ? 'Berjalan' : (vm.installed ? 'Terpasang' : 'Belum Ada'));
+    const vmBtn = document.getElementById('vmActionBtn');
+    vmBtn.textContent = vm.installed ? (vm.running ? 'Fokus / Cek A1' : 'Buka Voicemeeter') : 'Pasang Potato (UAC)';
+    vmBtn.dataset.installed = vm.installed ? '1' : '0';
+    document.getElementById('vmDetails').textContent = vm.installed
+      ? (vm.running ? `${vm.name} aktif · A1: ${vm.a1 || 'Belum dipilih (' + vm.wiredTip + ')'}` : `${vm.name} siap dibuka · Rekomendasi A1: ${vm.wiredTip}`)
+      : 'Voicemeeter Potato belum terpasang. Klik Pasang Potato (UAC) untuk memasang.';
+
+    // Setup Tab
+    document.getElementById('setupTabDot').classList.toggle('show', missingReq > 0);
+    setBadge(document.getElementById('setupBadge'), missingReq === 0 ? 'live' : 'warn', missingReq === 0 ? 'Lengkap' : `${missingReq} Wajib Kurang`);
+    const sList = document.getElementById('setupList');
+    sList.innerHTML = prereqs.map(p => {
+      const ok = !!p.installed;
+      const badge = ok
+        ? '<span class="status-badge live"><span class="dot"></span><span>Terpasang</span></span>'
+        : `<span class="status-badge warn"><span class="dot"></span><span>${p.required ? 'Wajib' : 'Opsional'}</span></span>`;
+      const action = (!ok && (p.winget_id || p.id === 'bt_receiver' || p.id === 'wasapi_capture'))
+        ? `<button class="btn sm primary" type="button" data-install="${escapeHtml(p.id)}">${p.needs_uac ? 'Pasang (UAC)' : (p.id === 'bt_receiver' ? 'Buka Store' : 'Pasang')}</button>`
+        : '';
+      return `
+        <div class="setup-row">
+          <div class="setup-info">
+            <div class="setup-title">${escapeHtml(p.name)} ${badge}</div>
+            <div class="setup-desc">${escapeHtml(p.desc || '')}</div>
+            <div class="setup-path">${escapeHtml(p.path_or_note || '')}</div>
+          </div>
+          ${action}
+        </div>`;
+    }).join('');
+    sList.querySelectorAll('[data-install]').forEach(btn => {
+      btn.addEventListener('click', () => installComponent(btn.dataset.install, btn));
+    });
+  }
+
+  async function refreshState() {
+    try {
+      const s = await api('GET', '/api/state');
+      renderState(s);
+    } catch (_) {}
+  }
+
+  async function toggleWeb() {
+    const running = state && state.web && state.web.running;
+    const res = await api('POST', running ? '/api/tx/web/stop' : '/api/tx/web/start', {});
+    addLog(res.message || (running ? 'Siaran dihentikan.' : 'Siaran aktif.'));
+    await refreshState();
+  }
+
+  async function installComponent(id, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    addLog(`Menjalankan instalasi ${id}...`);
+    const res = await api('POST', '/api/setup/install', { id });
+    addLog(res.message || 'Selesai.');
+    await refreshState();
+  }
+
+  // ---- Audacity Live Stereo VU Meter & Scrolling Waveform Loop ----
+  function drawWaveform() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.max(300, waveCanvas.clientWidth || 760);
+    const ch = 122;
+    if (waveCanvas.width !== Math.round(cw * dpr) || waveCanvas.height !== Math.round(ch * dpr)) {
+      waveCanvas.width = Math.round(cw * dpr);
+      waveCanvas.height = Math.round(ch * dpr);
+    }
+    wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wctx.clearRect(0, 0, cw, ch);
+
+    const gridCol = cssVar('--wave-grid') || 'rgba(255,255,255,0.08)';
+    const mutedCol = cssVar('--muted') || '#a89b8d';
+    const colL = cssVar('--wave-l') || '#d4d8de';
+    const colR = cssVar('--wave-r') || '#d19759';
+
+    // Top time ruler (Audacity hallmark)
+    wctx.fillStyle = 'rgba(0,0,0,0.22)';
+    wctx.fillRect(0, 0, cw, 18);
+    wctx.strokeStyle = gridCol;
+    wctx.lineWidth = 1;
+    wctx.beginPath(); wctx.moveTo(0, 18.5); wctx.lineTo(cw, 18.5); wctx.stroke();
+    wctx.fillStyle = mutedCol;
+    wctx.font = '600 9.5px system-ui, sans-serif';
+    for (let i = 0; i <= 5; i++) {
+      const x = (i / 5) * cw;
+      wctx.beginPath(); wctx.moveTo(x, 12); wctx.lineTo(x, ch); wctx.stroke();
+      const lbl = (i * 2) + 's';
+      wctx.fillText(lbl, Math.min(cw - 18, Math.max(6, x + 4)), 12);
+    }
+
+    const bodyTop = 18;
+    const laneH = (ch - bodyTop) / 2;
+    const midL = bodyTop + laneH * 0.5;
+    const midR = bodyTop + laneH * 1.5;
+
+    // Lane divider & 0 dB centerlines
+    wctx.strokeStyle = gridCol;
+    wctx.beginPath(); wctx.moveTo(0, bodyTop + laneH); wctx.lineTo(cw, bodyTop + laneH); wctx.stroke();
+    wctx.setLineDash([4, 4]);
+    wctx.beginPath(); wctx.moveTo(0, midL); wctx.lineTo(cw, midL); wctx.moveTo(0, midR); wctx.lineTo(cw, midR); wctx.stroke();
+    wctx.setLineDash([]);
+
+    // L & R lane badges
+    wctx.fillStyle = mutedCol;
+    wctx.font = '700 9.5px system-ui, sans-serif';
+    wctx.fillText('L', 8, bodyTop + 13);
+    wctx.fillText('R', 8, bodyTop + laneH + 13);
+
+    const stepX = cw / WAVE_HIST;
+    const ampMax = laneH * 0.42;
+
+    function drawLane(hist, midY, color) {
+      wctx.fillStyle = color;
+      for (let i = 0; i < WAVE_HIST; i++) {
+        const idx = (waveWriteIdx + i) % WAVE_HIST;
+        const v = hist[idx];
+        const barH = Math.max(1.5, Math.min(1, v * 1.25) * ampMax);
+        const x = i * stepX;
+        const w = Math.max(1.5, stepX - 1.2);
+        wctx.globalAlpha = v > 0.02 ? 0.88 : 0.28;
+        wctx.fillRect(x, midY - barH, w, barH * 2);
+      }
+      wctx.globalAlpha = 1;
+    }
+    drawLane(waveHistL, midL, colL);
+    drawLane(waveHistR, midR, colR);
+
+    // Subtle idle playhead shimmer when broadcasting
+    if (state && state.web && state.web.running) {
+      const px = cw - 3;
+      wctx.fillStyle = cssVar('--bronze') || '#c79256';
+      wctx.globalAlpha = 0.65;
+      wctx.fillRect(px, bodyTop, 2, ch - bodyTop);
+      wctx.globalAlpha = 1;
+    }
+  }
+
+  function updateVuBars(rmsL, rmsR, pkL, pkR) {
+    smoothL = Math.max(rmsL, smoothL * 0.82);
+    smoothR = Math.max(rmsR, smoothR * 0.82);
+    pkHoldL = Math.max(pkL, pkHoldL - 0.015);
+    pkHoldR = Math.max(pkR, pkHoldR - 0.015);
+    const toPct = v => Math.max(0, Math.min(100, Math.pow(Math.min(1, v * 1.35), 0.55) * 100));
+    document.getElementById('vuBarL').style.width = toPct(smoothL).toFixed(1) + '%';
+    document.getElementById('vuBarR').style.width = toPct(smoothR).toFixed(1) + '%';
+    document.getElementById('vuPkL').style.left = Math.min(99, toPct(pkHoldL)).toFixed(1) + '%';
+    document.getElementById('vuPkR').style.left = Math.min(99, toPct(pkHoldR)).toFixed(1) + '%';
+  }
+
+  async function pollMeter() {
+    try {
+      const m = await api('GET', '/api/meter');
+      meterActive = !!m.active;
+      const pkL = Number(m.peakL || 0);
+      const pkR = Number(m.peakR || 0);
+      const rmsL = Number(m.rmsL || 0);
+      const rmsR = Number(m.rmsR || 0);
+      updateVuBars(rmsL, rmsR, pkL, pkR);
+      if (m.active && (pkL > 0.002 || pkR > 0.002)) {
+        waveHistL[waveWriteIdx] = Math.min(1, Math.max(rmsL, pkL * 0.85));
+        waveHistR[waveWriteIdx] = Math.min(1, Math.max(rmsR, pkR * 0.85));
+      } else {
+        phase += 0.14;
+        const idle = (state && state.web && state.web.running) ? (0.018 + 0.01 * Math.sin(phase)) : 0.008;
+        waveHistL[waveWriteIdx] = idle;
+        waveHistR[waveWriteIdx] = idle * 0.92;
+      }
+      waveWriteIdx = (waveWriteIdx + 1) % WAVE_HIST;
+      if (activeTab === 'tx') drawWaveform();
+    } catch (_) {
+      updateVuBars(0, 0, 0, 0);
+    }
+  }
+
+  // ---- Wire Events ----
+  document.querySelectorAll('.tab-pill').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  document.getElementById('topPlayBtn').addEventListener('click', toggleWeb);
+  document.getElementById('webToggleBtn').addEventListener('click', toggleWeb);
+  document.getElementById('topStopAllBtn').addEventListener('click', async () => {
+    const r = await api('POST', '/api/stop_all', {});
+    addLog(r.message || 'Semua proses dihentikan.');
+    await refreshState();
+  });
+
+  async function doUsb() {
+    const r = await api('POST', '/api/tx/usb', {});
+    addLog(r.message || 'Status USB diperbarui.');
+    await refreshState();
+  }
+  document.getElementById('topUsbBtn').addEventListener('click', doUsb);
+  document.getElementById('webUsbBtn').addEventListener('click', doUsb);
+
+  document.getElementById('webCopyBtn').addEventListener('click', async () => {
+    const u = state && state.web && state.web.url;
+    if (!u) return;
+    try { await navigator.clipboard.writeText(u); addLog(`URL disalin: ${u}`); }
+    catch (_) { addLog(`URL: ${u}`); }
+  });
+  document.getElementById('webOpenBtn').addEventListener('click', async () => {
+    const u = state && state.web && state.web.url;
+    if (u) { await api('POST', '/api/open_url', { url: u }); addLog(`Membuka ${u} di browser.`); }
+  });
+
+  // VBAN
+  document.querySelectorAll('[data-bits]').forEach(b => {
+    b.addEventListener('click', () => {
+      vbanBits = Number(b.dataset.bits) === 16 ? 16 : 24;
+      document.getElementById('vbanBit24').classList.toggle('on', vbanBits === 24);
+      document.getElementById('vbanBit16').classList.toggle('on', vbanBits === 16);
+    });
+  });
+  document.getElementById('vbanToggleBtn').addEventListener('click', async () => {
+    const active = state && state.vban && state.vban.active;
+    if (active) {
+      const r = await api('POST', '/api/tx/vban/stop', {});
+      addLog(r.message || 'VBAN dihentikan.');
+    } else {
+      const r = await api('POST', '/api/tx/vban/start', {
+        target: document.getElementById('vbanIp').value.trim(),
+        stream: document.getElementById('vbanStream').value.trim() || 'Resonix',
+        port: Number(document.getElementById('vbanPort').value) || 6980,
+        bits: vbanBits,
+      });
+      addLog(r.message || 'VBAN diperbarui.');
+    }
+    await refreshState();
+  });
+
+  // Verified Store Buttons
+  document.querySelectorAll('[data-store-key]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const k = btn.dataset.storeKey, p = btn.dataset.storePlat;
+      const app = state && state.storeApps && state.storeApps[k];
+      const url = app ? (p === 'ios' ? app.ios_url : app.android_url) : '';
+      if (url) {
+        await api('POST', '/api/open_url', { url });
+        addLog(`Membuka tautan resmi ${app.name} (${p.toUpperCase()}).`);
+      }
+    });
+  });
+
+  // SonoBus
+  document.getElementById('sbActionBtn').addEventListener('click', async (ev) => {
+    if (ev.currentTarget.dataset.installed === '1') {
+      const r = await api('POST', '/api/tx/sonobus', {});
+      addLog(r.message || 'SonoBus dibuka.');
+    } else {
+      await installComponent('sonobus', ev.currentTarget);
+    }
+  });
+
+  // Receiver
+  document.getElementById('btLaunchBtn').addEventListener('click', async (ev) => {
+    if (ev.currentTarget.dataset.installed === '1') {
+      const r = await api('POST', '/api/rx/bt', {});
+      addLog(r.message || 'Bluetooth Receiver dibuka.');
+    } else {
+      await installComponent('bt_receiver', ev.currentTarget);
+    }
+  });
+  document.getElementById('wifiRxToggleBtn').addEventListener('click', async () => {
+    const running = state && state.wifiRx && state.wifiRx.running;
+    const mute = document.getElementById('rxMuteChk').checked;
+    const r = await api('POST', running ? '/api/rx/wifi/stop' : '/api/rx/wifi/start', { mute });
+    addLog(r.message || 'Status Receiver diperbarui.');
+    await refreshState();
+  });
+  document.getElementById('pairSubmitBtn').addEventListener('click', async () => {
+    const r = await api('POST', '/api/rx/pair', {
+      pairAddr: document.getElementById('pairAddr').value.trim(),
+      pairCode: document.getElementById('pairCode').value.trim(),
+      connectAddr: document.getElementById('connectAddr').value.trim(),
+      mute: document.getElementById('rxMuteChk').checked,
+    });
+    addLog(r.message || 'Pairing selesai.');
+    await refreshState();
+  });
+
+  // Multi-Output
+  document.getElementById('vmActionBtn').addEventListener('click', async (ev) => {
+    if (ev.currentTarget.dataset.installed === '1') {
+      const r = await api('POST', '/api/multi/voicemeeter', {});
+      addLog(r.message || 'Voicemeeter diperiksa.');
+      await refreshState();
+    } else {
+      await installComponent('voicemeeter', ev.currentTarget);
+    }
+  });
+  async function runCleanup(restore) {
+    addLog(restore ? 'Memulihkan semua jalur VAIO...' : 'Merapikan jalur VAIO Windows...');
+    const r = await api('POST', '/api/multi/cleanup', { restore });
+    addLog(r.message || 'Selesai.');
+    const out = document.getElementById('cleanupOut');
+    if (r.output) { out.textContent = r.output; out.classList.add('show'); }
+  }
+  document.getElementById('cleanVaioBtn').addEventListener('click', () => runCleanup(false));
+  document.getElementById('restoreVaioBtn').addEventListener('click', () => runCleanup(true));
+
+  // Setup
+  document.getElementById('setupCheckBtn').addEventListener('click', async () => {
+    addLog('Memeriksa ulang semua komponen...');
+    await refreshState();
+  });
+  document.getElementById('setupInstallReqBtn').addEventListener('click', async (ev) => {
+    ev.currentTarget.disabled = true;
+    const reqMissing = (state && state.prereqs ? state.prereqs : []).filter(p => p.required && !p.installed);
+    if (!reqMissing.length) {
+      addLog('Semua komponen wajib sudah terpasang.');
+    } else {
+      for (const p of reqMissing) await installComponent(p.id, null);
+    }
+    ev.currentTarget.disabled = false;
+    await refreshState();
+  });
+  document.getElementById('setupContinueBtn').addEventListener('click', async () => {
+    await api('POST', '/api/setup/ack', {});
+    switchTab('tx');
+    addLog('Masuk ke studio Resonix.');
+  });
+
+  // Menu & Theme
+  const menuBtn = document.getElementById('menuBtn');
+  const studioMenu = document.getElementById('studioMenu');
+  menuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = !studioMenu.classList.contains('open');
+    studioMenu.classList.toggle('open', open);
+    menuBtn.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  studioMenu.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => {
+    studioMenu.classList.remove('open');
+    menuBtn.classList.remove('open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+  });
+  document.querySelectorAll('.th-chip').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.theme)));
+  document.getElementById('toggleLogBtn').addEventListener('click', () => {
+    const dr = document.getElementById('logDrawer');
+    const open = dr.classList.toggle('open');
+    document.getElementById('logToggleState').textContent = open ? 'Buka' : 'Tutup';
+  });
+  document.getElementById('refreshStateBtn').addEventListener('click', () => { refreshState(); studioMenu.classList.remove('open'); });
+
+  window.addEventListener('resize', () => { drawWoodGrain(); drawWaveform(); });
+
+  // Heartbeat & Clean Shutdown on Window Close
+  function pingBeat() { api('POST', '/api/heartbeat', {}).catch(() => {}); }
+  window.addEventListener('beforeunload', () => {
+    try { navigator.sendBeacon('/api/close', '{}'); } catch (_) {}
+  });
+  window.addEventListener('pagehide', () => {
+    try { navigator.sendBeacon('/api/close', '{}'); } catch (_) {}
+  });
+
+  try {
+    const saved = localStorage.getItem('resonix_studio_theme');
+    if (saved) applyTheme(saved); else drawWoodGrain();
+  } catch (_) { drawWoodGrain(); }
+
+  drawWaveform();
+  refreshState();
+  pingBeat();
+  setInterval(pingBeat, 2500);
+  setInterval(refreshState, 2200);
+  setInterval(pollMeter, 85);
+})();
+</script>
+</body>
+</html>

@@ -21,7 +21,7 @@ if SCRIPT_DIR not in sys.path:
 
 import cast_server  # noqa: E402
 
-APP_VERSION = "7.0"
+APP_VERSION = "7.1"
 APP_ROOT = os.path.dirname(SCRIPT_DIR)
 ASSETS_DIR = os.path.join(APP_ROOT, "assets")
 STATE_DIR = os.path.join(os.environ.get("LOCALAPPDATA", APP_ROOT), "Resonix")
@@ -46,9 +46,9 @@ STORE_APPS: Dict[str, Dict[str, str]] = {
         "name": "VBAN Receptor",
         "android_label": "VBAN Receptor Lite (Gratis)",
         "ios_label": "VBAN Receptor Lite (Gratis)",
-        "android_url": "https://play.google.com/store/apps/details?id=com.vbaudio.vbanreceptorlite",
-        "ios_url": "https://apps.apple.com/app/vban-receptor-lite/id1298453472",
-        "android_full": "https://play.google.com/store/apps/details?id=com.vbaudio.vbanreceptor",
+        "android_url": "https://play.google.com/store/apps/details?id=vbaudio.vbanreceptorlite",
+        "ios_url": "https://apps.apple.com/app/vban-receptor-lite/id1220009303",
+        "android_full": "https://play.google.com/store/apps/details?id=vbaudio.vbanreceptor",
         "ios_full": "https://apps.apple.com/app/vban-receptor/id1094354001",
     },
     "sonobus": {
@@ -56,9 +56,36 @@ STORE_APPS: Dict[str, Dict[str, str]] = {
         "android_label": "SonoBus (Gratis)",
         "ios_label": "SonoBus (Gratis)",
         "android_url": "https://play.google.com/store/apps/details?id=com.sonosaurus.sonobus",
-        "ios_url": "https://apps.apple.com/app/sonobus/id1527049879",
+        "ios_url": "https://apps.apple.com/app/sonobus/id1523236365",
     },
 }
+
+
+def render_qr_svg(url: str, quiet: int = 2) -> str:
+    """Render a compact, razor-sharp pure SVG QR code with white quiet zone."""
+    matrix = cast_server.encode_qr(url)
+    n = len(matrix)
+    total = n + quiet * 2
+    parts: List[str] = []
+    for r in range(n):
+        row = matrix[r]
+        c = 0
+        y = r + quiet
+        while c < n:
+            if row[c]:
+                start = c
+                while c < n and row[c]:
+                    c += 1
+                parts.append(f"M{start + quiet},{y}h{c - start}v1h-{c - start}z")
+            else:
+                c += 1
+    d = "".join(parts)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total} {total}" '
+        f'shape-rendering="crispEdges" role="img" aria-label="QR Code">'
+        f'<rect width="{total}" height="{total}" fill="#ffffff"/>'
+        f'<path d="{d}" fill="#120d0a"/></svg>'
+    )
 
 
 def _no_window_flag() -> int:
@@ -193,25 +220,25 @@ def check_prerequisites() -> List[Dict[str, object]]:
     return [
         {
             "id": "wasapi_capture",
-            "name": "Mesin Capture Audio (C++20 WASAPI)",
+            "name": "Mesin Tangkap Audio",
             "category": "Inti",
             "required": True,
             "needs_uac": False,
             "installed": bool(cap_path),
-            "path_or_note": cap_path or "Belum dikompilasi",
+            "path_or_note": cap_path or "Belum terpasang",
             "winget_id": "",
-            "desc": "Loopback sistem & per-aplikasi Windows 11 prioritas Pro Audio MMCSS (zero GC).",
+            "desc": "Menangkap audio sistem & per-aplikasi Windows dengan prioritas audio tinggi.",
         },
         {
             "id": "resonix_engine",
-            "name": "Mesin Server & DSP (Rust Zero-GC)",
+            "name": "Server Audio Inti",
             "category": "Inti",
             "required": True,
             "needs_uac": False,
             "installed": bool(eng_path),
-            "path_or_note": eng_path or "Belum dibuild (jalankan scripts\\build_release.ps1)",
+            "path_or_note": eng_path or "Belum terpasang",
             "winget_id": "",
-            "desc": "HTTP/WS server, DSP Surround 3D, FFT, VBAN UDP, HLS ALAC & WebRTC relay.",
+            "desc": "Server siaran lokal, pemrosesan Surround 3D, VBAN UDP, Stream FLAC/ALAC & WebRTC.",
         },
         {
             "id": "ffmpeg",
@@ -641,6 +668,16 @@ class NativeEngineService:
         vb = st.get("vban")
         return dict(vb) if isinstance(vb, dict) else {"active": False}
 
+    def meter(self) -> Dict[str, object]:
+        if not self.is_running() or not self.port:
+            z = [0.0] * 64
+            return {"active": False, "rmsL": 0.0, "rmsR": 0.0, "peakL": 0.0, "peakR": 0.0, "waveL": z, "waveR": z}
+        try:
+            return self._http_json("GET", "/api/meter", timeout=0.4)
+        except Exception:
+            z = [0.0] * 64
+            return {"active": False, "rmsL": 0.0, "rmsR": 0.0, "peakL": 0.0, "peakR": 0.0, "waveL": z, "waveR": z}
+
     def stop(self) -> None:
         proc = self.proc
         if proc and proc.poll() is None:
@@ -830,6 +867,12 @@ class ResonixController:
         if self.cast_svc.hub:
             return dict(self.cast_svc.hub.vban.status())
         return {"active": False}
+
+    def audio_meter(self) -> Dict[str, object]:
+        if isinstance(self.cast_svc, NativeEngineService):
+            return self.cast_svc.meter()
+        z = [0.0] * 64
+        return {"active": False, "rmsL": 0.0, "rmsR": 0.0, "peakL": 0.0, "peakR": 0.0, "waveL": z, "waveR": z}
 
     def sonobus_installed(self) -> bool:
         return bool(find_sonobus())

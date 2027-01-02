@@ -9,4 +9,5 @@ Resonix.exe
 scripts/__pycache__/
 docs/
 engine/target/
+engine/Cargo.lock
 launcher/*.res

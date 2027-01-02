@@ -153,28 +153,42 @@
 
   .swatch{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);flex-shrink:0}
 
-  /* Unified Quick Bar: Mode | Mesin | Fokus Aplikasi (Zero dead corner space) */
-  .quick-bar{
-    position:relative;z-index:30;
-    display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:4px;
-    padding:3px;margin:0 0 8px;border-radius:12px;
-    background:var(--glass-well);border:1px solid var(--line);
-    box-shadow:inset 0 1px 4px rgba(0,0,0,0.34);
+  .menu-btn{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:34px;height:28px;padding:0;border-radius:999px;
+    background:var(--glass-bg);border:1px solid var(--glass-edge);color:var(--glass-ink);
+    cursor:pointer;flex-shrink:0;
+    transition:border-color .15s ease,transform .12s ease,background .15s ease,box-shadow .15s ease;
   }
-  .quick-bar.has-open{z-index:90}
-  .qb-btn{
-    display:flex;align-items:center;justify-content:center;gap:4px;
-    height:29px;padding:0 8px;border-radius:9px;
-    border:1px solid transparent;background:var(--glass-bg);
-    color:var(--glass-ink);font-size:11px;font-weight:600;letter-spacing:.02em;
-    cursor:pointer;min-width:0;white-space:nowrap;
-    transition:border-color .15s ease,background .15s ease,transform .12s ease;
+  .menu-btn:active{transform:scale(0.92);border-color:var(--line-strong)}
+  .menu-btn.open{
+    border-color:var(--line-strong);
+    background:linear-gradient(180deg,rgba(199,146,86,0.30),rgba(199,146,86,0.12));
+    box-shadow:0 0 0 2px rgba(199,146,86,0.18);
   }
-  .qb-btn > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .qb-btn:active{transform:scale(0.97)}
-  .qb-btn.open{border-color:var(--line-strong);background:var(--deck-2)}
-  .cp-chev{opacity:0.78;transition:transform .16s ease;flex-shrink:0}
-  .head-pill.open .cp-chev,.qb-btn.open .cp-chev{transform:rotate(180deg)}
+  .pop-menu.pop-main{
+    top:calc(100% + 8px);right:0;left:auto;
+    width:min(324px,calc(100vw - 44px));
+    max-height:76vh;overflow-y:auto;
+    padding:12px;border-radius:20px;
+    overscroll-behavior:contain;
+  }
+  .pop-menu.pop-main::-webkit-scrollbar{width:5px}
+  .pop-menu.pop-main::-webkit-scrollbar-thumb{background:rgba(199,146,86,0.35);border-radius:999px}
+  .menu-sec{margin-bottom:2px}
+  .menu-sec.shake{animation:segShake .34s ease}
+  .theme-grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:2px;
+  }
+  .theme-grid .pop-opt{
+    margin-bottom:0;padding:7px 9px;border-radius:12px;
+    background:var(--fader-track);border:1px solid var(--line);
+  }
+  .theme-grid .pop-opt.on{
+    border-color:var(--line-strong);
+    background:linear-gradient(180deg,rgba(199,146,86,0.28),rgba(199,146,86,0.12));
+  }
+  .pop-div{height:1px;background:var(--line);margin:10px 2px}
 
   .pop-menu{
     display:none;position:absolute;left:0;z-index:60;
@@ -345,6 +359,73 @@
     width:20px;height:20px;border-radius:50%;
     background:radial-gradient(circle at 35% 32%,#f0f1f3 0%,#b8bcc2 55%,#6b6f76 100%);
     border:1.5px solid #3a291c;box-shadow:0 2px 6px rgba(0,0,0,0.45);
+  }
+  .buf-pill{
+    display:inline-flex;align-items:baseline;gap:2px;
+    padding:2px 8px;border-radius:999px;
+    background:var(--fader-track);border:1px solid var(--line);
+    color:var(--silver-hi);font-variant-numeric:tabular-nums;
+  }
+  .buf-pill strong{font-size:12px;font-weight:700;color:var(--silver-hi)}
+  .buf-fader{
+    position:relative;height:30px;display:flex;align-items:center;margin:2px 0 8px;
+  }
+  .buf-rail{
+    position:relative;width:100%;height:12px;border-radius:999px;
+    background:var(--fader-track);border:1px solid var(--line);
+    box-shadow:inset 0 2px 5px rgba(0,0,0,0.42);
+    overflow:hidden;pointer-events:none;
+  }
+  .buf-fill{
+    position:absolute;left:0;top:0;bottom:0;width:54.5%;border-radius:999px;
+    background:linear-gradient(90deg,rgba(199,146,86,0.46) 0%,var(--bronze) 62%,var(--spec-a) 100%);
+    box-shadow:0 0 12px rgba(199,146,86,0.34);
+    transition:width .10s ease;
+  }
+  .buf-ticks{
+    position:absolute;left:11px;right:11px;top:50%;height:18px;transform:translateY(-50%);
+    display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:1;
+  }
+  .buf-ticks i{
+    display:block;width:1px;height:6px;border-radius:999px;background:rgba(235,231,223,0.16);
+  }
+  .buf-ticks i.maj{height:11px;background:rgba(199,146,86,0.38)}
+  input[type=range].buf-range{
+    -webkit-appearance:none;appearance:none;position:absolute;left:0;right:0;top:0;bottom:0;
+    width:100%;height:30px;background:transparent;border:none;outline:none;margin:0;
+    cursor:pointer;z-index:3;touch-action:pan-x;
+  }
+  input[type=range].buf-range::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+    background:radial-gradient(circle at 34% 30%,#ffffff 0%,#d7dbe0 48%,#7d8289 100%);
+    border:2px solid var(--bronze);
+    box-shadow:0 3px 9px rgba(0,0,0,0.52),0 0 0 3px rgba(199,146,86,0.18);
+    transition:transform .12s ease,box-shadow .14s ease;
+  }
+  input[type=range].buf-range:active::-webkit-slider-thumb{
+    transform:scale(1.12);
+    box-shadow:0 4px 12px rgba(0,0,0,0.58),0 0 0 5px rgba(199,146,86,0.28);
+  }
+  input[type=range].buf-range::-moz-range-thumb{
+    width:22px;height:22px;border-radius:50%;
+    background:radial-gradient(circle at 34% 30%,#ffffff 0%,#d7dbe0 48%,#7d8289 100%);
+    border:2px solid var(--bronze);
+    box-shadow:0 3px 9px rgba(0,0,0,0.52),0 0 0 3px rgba(199,146,86,0.18);
+  }
+  .buf-presets{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:6px;
+  }
+  .buf-preset{
+    padding:6px 4px;border-radius:999px;border:1px solid var(--line);
+    background:var(--fader-track);color:var(--muted);
+    font-size:10px;font-weight:600;letter-spacing:.02em;cursor:pointer;white-space:nowrap;
+    transition:border-color .15s ease,color .15s ease,background .15s ease,transform .12s ease;
+  }
+  .buf-preset:active{transform:scale(0.96)}
+  .buf-preset.on{
+    color:var(--silver-hi);border-color:var(--line-strong);
+    background:linear-gradient(180deg,rgba(199,146,86,0.28),rgba(199,146,86,0.12));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.18);
   }
   .scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:6px;letter-spacing:.02em}
 
@@ -628,122 +709,121 @@
     <header class="deck-head">
       <div class="brand">RESONIX</div>
       <div class="head-right sans">
-        <button id="themePopBtn" class="head-pill" type="button" aria-haspopup="true" aria-expanded="false">
-          <span>Tema</span>
-          <svg class="cp-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
         <div class="status-pill">
           <span id="dot" class="dot"></span>
           <span id="statusText">Siap</span>
         </div>
-        <div id="themePopMenu" class="pop-menu pop-down pop-right pop-theme" role="menu" aria-label="Pilih tema">
-          <div class="pop-head"><span>Tema</span><span id="themePopCur" class="pop-badge">Walnut</span></div>
-          <button class="pop-opt on th-opt" type="button" data-theme="walnut">
-            <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#6f482c,#c79256)"></span><span class="pop-opt-title">Walnut</span></span>
-            <span class="pop-check"></span>
-          </button>
-          <button class="pop-opt th-opt" type="button" data-theme="mahogany">
-            <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#6a2d24,#ce8e60)"></span><span class="pop-opt-title">Mahogany</span></span>
-            <span class="pop-check"></span>
-          </button>
-          <button class="pop-opt th-opt" type="button" data-theme="marantz">
-            <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#e8e1d5,#5e3e27)"></span><span class="pop-opt-title">Marantz</span></span>
-            <span class="pop-check"></span>
-          </button>
-          <button class="pop-opt th-opt" type="button" data-theme="graphite">
-            <span style="display:flex;align-items:center;gap:8px"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span><span class="pop-opt-title">Graphite</span></span>
-            <span class="pop-check"></span>
-          </button>
+        <button id="menuPopBtn" class="menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Menu Pengaturan">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+
+        <div id="mainMenu" class="pop-menu pop-down pop-right pop-main" role="menu" aria-label="Menu Pengaturan Resonix">
+          <div class="menu-sec">
+            <div class="pop-head"><span>Tema</span><span id="themePopCur" class="pop-badge">Walnut</span></div>
+            <div class="theme-grid">
+              <button class="pop-opt on th-opt" type="button" data-theme="walnut">
+                <span style="display:flex;align-items:center;gap:7px"><span class="swatch" style="background:linear-gradient(135deg,#6f482c,#c79256)"></span><span class="pop-opt-title">Walnut</span></span>
+                <span class="pop-check"></span>
+              </button>
+              <button class="pop-opt th-opt" type="button" data-theme="mahogany">
+                <span style="display:flex;align-items:center;gap:7px"><span class="swatch" style="background:linear-gradient(135deg,#6a2d24,#ce8e60)"></span><span class="pop-opt-title">Mahogany</span></span>
+                <span class="pop-check"></span>
+              </button>
+              <button class="pop-opt th-opt" type="button" data-theme="marantz">
+                <span style="display:flex;align-items:center;gap:7px"><span class="swatch" style="background:linear-gradient(135deg,#e8e1d5,#5e3e27)"></span><span class="pop-opt-title">Marantz</span></span>
+                <span class="pop-check"></span>
+              </button>
+              <button class="pop-opt th-opt" type="button" data-theme="graphite">
+                <span style="display:flex;align-items:center;gap:7px"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span><span class="pop-opt-title">Graphite</span></span>
+                <span class="pop-check"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pop-div"></div>
+
+          <div id="modeMenuSec" class="menu-sec">
+            <div class="pop-head"><span>Mode Suara</span><span id="modeMeta" class="pop-badge locked">0/2 HP</span></div>
+            <button class="pop-opt" type="button" data-mode="mono">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">Mono</span>
+                <span class="pop-opt-sub">Gabung L+R &middot; 1 kanal</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt on" type="button" data-mode="stereo">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">Stereo</span>
+                <span class="pop-opt-sub">Kanan &amp; kiri normal</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <button id="surrOpt" class="pop-opt dim" type="button" data-mode="surround">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">
+                  <svg id="surrLockIco" class="lock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span>Surround</span>
+                </span>
+                <span class="pop-opt-sub">3D multi-HP (min. 2 device)</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <div class="pop-sep"></div>
+            <button id="openSurrBtn" class="pop-surr-btn" type="button">
+              <div class="mini-quad" id="miniQuad">
+                <span class="mq-dot"></span><span class="mq-dot"></span>
+                <span class="mq-dot"></span><span class="mq-dot"></span>
+              </div>
+              <div class="nav-meta">
+                <div class="nav-title" style="font-size:11px">Atur Ruang 3D</div>
+                <div id="surrCardSub" class="nav-sub" style="font-size:10px">Terkunci &middot; 0/2 HP</div>
+              </div>
+              <span class="chev-plain">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+          </div>
+
+          <div class="pop-div"></div>
+
+          <div class="menu-sec">
+            <div class="pop-head"><span>Mesin Audio</span><span id="enginePopRate" class="pop-badge">PCM</span></div>
+            <button class="pop-opt on" type="button" data-engine="sync">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">PCM</span>
+                <span class="pop-opt-sub">PCM mentah &middot; Paling jernih &amp; 3D</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt" type="button" data-engine="native">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">Stream</span>
+                <span class="pop-opt-sub">FLAC / ALAC / AAC &middot; Hemat baterai</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+            <button class="pop-opt" type="button" data-engine="webrtc">
+              <span class="pop-opt-txt">
+                <span class="pop-opt-title">WebRTC</span>
+                <span class="pop-opt-sub">Opus UDP &middot; Delay tercepat (30&ndash;70 ms)</span>
+              </span>
+              <span class="pop-check"></span>
+            </button>
+          </div>
+
+          <div class="pop-div"></div>
+
+          <div class="menu-sec">
+            <div class="pop-head"><span>Fokus Aplikasi</span><span id="srcPopRate" class="pop-badge">48.0 kHz</span></div>
+            <div id="srcPopList"></div>
+          </div>
         </div>
       </div>
     </header>
-
-    <div class="quick-bar sans" aria-label="Kontrol cepat">
-      <button id="modePopBtn" class="qb-btn" type="button" aria-haspopup="true" aria-expanded="false">
-        <span id="modePopLbl">Stereo</span>
-        <svg class="cp-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-      <button id="enginePopBtn" class="qb-btn" type="button" aria-haspopup="true" aria-expanded="false">
-        <span id="enginePopLbl">PCM</span>
-        <svg class="cp-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-      <button id="srcPopBtn" class="qb-btn" type="button" aria-haspopup="true" aria-expanded="false">
-        <span id="srcPopLbl">Semua App</span>
-        <svg class="cp-chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-
-      <div id="modePopMenu" class="pop-menu pop-down" role="menu" aria-label="Mode suara">
-        <div class="pop-head"><span>Mode Suara</span><span id="modeMeta" class="pop-badge locked">0/2 HP</span></div>
-        <button class="pop-opt" type="button" data-mode="mono">
-          <span class="pop-opt-txt">
-            <span class="pop-opt-title">Mono</span>
-            <span class="pop-opt-sub">Gabung L+R &middot; 1 kanal</span>
-          </span>
-          <span class="pop-check"></span>
-        </button>
-        <button class="pop-opt on" type="button" data-mode="stereo">
-          <span class="pop-opt-txt">
-            <span class="pop-opt-title">Stereo</span>
-            <span class="pop-opt-sub">Kanan &amp; kiri normal</span>
-          </span>
-          <span class="pop-check"></span>
-        </button>
-        <button id="surrOpt" class="pop-opt dim" type="button" data-mode="surround">
-          <span class="pop-opt-txt">
-            <span class="pop-opt-title">
-              <svg id="surrLockIco" class="lock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span>Surround</span>
-            </span>
-            <span class="pop-opt-sub">3D multi-HP (min. 2 device)</span>
-          </span>
-          <span class="pop-check"></span>
-        </button>
-        <div class="pop-sep"></div>
-        <button id="openSurrBtn" class="pop-surr-btn" type="button">
-          <div class="mini-quad" id="miniQuad">
-            <span class="mq-dot"></span><span class="mq-dot"></span>
-            <span class="mq-dot"></span><span class="mq-dot"></span>
-          </div>
-          <div class="nav-meta">
-            <div class="nav-title" style="font-size:11px">Atur Ruang 3D</div>
-            <div id="surrCardSub" class="nav-sub" style="font-size:10px">Terkunci &middot; 0/2 HP</div>
-          </div>
-          <span class="chev-plain">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </span>
-        </button>
-      </div>
-
-      <div id="enginePopMenu" class="pop-menu pop-down pop-engine" role="menu" aria-label="Mesin audio">
-        <div class="pop-head"><span>Mesin Audio</span><span id="enginePopRate" class="pop-badge">PCM</span></div>
-        <button class="pop-opt on" type="button" data-engine="sync">
-          <span class="pop-opt-txt">
-            <span class="pop-opt-title">PCM</span>
-            <span class="pop-opt-sub">PCM mentah &middot; Paling jernih &amp; 3D</span>
-          </span>
-          <span class="pop-check"></span>
-        </button>
-        <button class="pop-opt" type="button" data-engine="native">
-          <span class="pop-opt-txt">
-            <span class="pop-opt-title">Stream</span>
-            <span class="pop-opt-sub">FLAC / ALAC / AAC &middot; Hemat baterai</span>
-          </span>
-          <span class="pop-check"></span>
-        </button>
-        <button class="pop-opt" type="button" data-engine="webrtc">
-          <span class="pop-opt-txt">
-            <span class="pop-opt-title">WebRTC</span>
-            <span class="pop-opt-sub">Opus UDP &middot; Delay tercepat (30&ndash;70 ms)</span>
-          </span>
-          <span class="pop-check"></span>
-        </button>
-      </div>
-
-      <div id="srcPopMenu" class="pop-menu pop-down pop-right pop-src" role="menu" aria-label="Fokus aplikasi">
-        <div class="pop-head"><span>Fokus Aplikasi</span><span id="srcPopRate" class="pop-badge">48.0 kHz</span></div>
-        <div id="srcPopList"></div>
-      </div>
-    </div>
 
     <section class="hero-stage" aria-label="Spektrum dan tombol daya">
       <div class="dial-wrap">
@@ -769,13 +849,19 @@
     <div class="ctrl-box sans">
       <div class="ctrl-top">
         <span class="ctrl-label">Buffer</span>
-        <span class="ctrl-read"><span id="delayMs">140</span> ms<span id="delayTier" class="acc">&middot; Seimbang</span><span id="liveBuf" class="live-buf"></span></span>
+        <span class="ctrl-read"><span class="buf-pill"><strong id="delayMs">140</strong> ms</span><span id="delayTier" class="acc">&middot; Seimbang</span><span id="liveBuf" class="live-buf"></span></span>
       </div>
-      <input id="delaySlider" class="hifi" type="range" min="20" max="240" step="5" value="140">
-      <div class="scale">
-        <span>Super Ultra</span>
-        <span>Seimbang</span>
-        <span>Super Stabil</span>
+      <div class="buf-fader">
+        <div class="buf-rail"><div id="bufFill" class="buf-fill"></div></div>
+        <div class="buf-ticks" aria-hidden="true">
+          <i class="maj"></i><i></i><i></i><i></i><i class="maj"></i><i></i><i></i><i></i><i class="maj"></i>
+        </div>
+        <input id="delaySlider" class="buf-range" type="range" min="20" max="240" step="5" value="140" aria-label="Buffer latensi milidetik">
+      </div>
+      <div class="buf-presets" role="group" aria-label="Preset buffer">
+        <button class="buf-preset" type="button" data-buf="35">Super Ultra</button>
+        <button class="buf-preset on" type="button" data-buf="140">Seimbang</button>
+        <button class="buf-preset" type="button" data-buf="220">Super Stabil</button>
       </div>
 
       <div class="glass-block">
@@ -818,7 +904,7 @@
       <div class="foot-row"><span>Output PC</span><span id="devName">Menunggu koneksi</span></div>
       <div class="foot-row"><span>Kirim ke HP</span><span id="fmtInfo">PCM &middot; 48.0 kHz &middot; 16-bit</span></div>
       <div class="foot-row"><span>Jalur</span><span id="connInfo">Wi-Fi / LAN</span></div>
-      <div class="foot-row"><span>Versi</span><span>Resonix v7.0 · Rust + C++</span></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v7.1</span></div>
     </footer>
   </section>
 
@@ -973,25 +1059,19 @@
   const srcAppInfo = document.getElementById('srcAppInfo');
   const srcCodecInfo = document.getElementById('srcCodecInfo');
   const connInfo = document.getElementById('connInfo');
-  const modePopBtn = document.getElementById('modePopBtn');
-  const modePopMenu = document.getElementById('modePopMenu');
-  const modePopLbl = document.getElementById('modePopLbl');
-  const themePopBtn = document.getElementById('themePopBtn');
-  const themePopMenu = document.getElementById('themePopMenu');
+  const menuPopBtn = document.getElementById('menuPopBtn');
+  const mainMenu = document.getElementById('mainMenu');
+  const modeMenuSec = document.getElementById('modeMenuSec');
   const themePopCur = document.getElementById('themePopCur');
-  const enginePopBtn = document.getElementById('enginePopBtn');
-  const enginePopMenu = document.getElementById('enginePopMenu');
-  const enginePopLbl = document.getElementById('enginePopLbl');
   const enginePopRate = document.getElementById('enginePopRate');
-  const srcPopBtn = document.getElementById('srcPopBtn');
-  const srcPopMenu = document.getElementById('srcPopMenu');
-  const srcPopLbl = document.getElementById('srcPopLbl');
   const srcPopRate = document.getElementById('srcPopRate');
   const srcPopList = document.getElementById('srcPopList');
   const modeMeta = document.getElementById('modeMeta');
   const surrOpt = document.getElementById('surrOpt');
   const surrLockIco = document.getElementById('surrLockIco');
   const delaySlider = document.getElementById('delaySlider');
+  const bufFill = document.getElementById('bufFill');
+  const bufPresets = Array.from(document.querySelectorAll('.buf-preset'));
   const delayMsEl = document.getElementById('delayMs');
   const delayTierEl = document.getElementById('delayTier');
   const liveBufEl = document.getElementById('liveBuf');
@@ -1144,29 +1224,26 @@
 
   // ---- Multi-view hash router ----
   function closePopMenus() {
-    [[modePopMenu, modePopBtn], [themePopMenu, themePopBtn], [enginePopMenu, enginePopBtn], [srcPopMenu, srcPopBtn]].forEach(([menu, btn]) => {
-      if (menu) { menu.classList.remove('open'); const host = menu.closest('.quick-bar, .head-right'); if (host) host.classList.remove('has-open'); }
-      if (btn) { btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
-    });
+    if (mainMenu) {
+      mainMenu.classList.remove('open');
+      const host = mainMenu.closest('.head-right');
+      if (host) host.classList.remove('has-open');
+    }
+    if (menuPopBtn) {
+      menuPopBtn.classList.remove('open');
+      menuPopBtn.setAttribute('aria-expanded', 'false');
+    }
   }
-  function togglePopMenu(which) {
-    const map = {
-      mode:   [modePopMenu, modePopBtn],
-      theme:  [themePopMenu, themePopBtn],
-      engine: [enginePopMenu, enginePopBtn],
-      src:    [srcPopMenu, srcPopBtn],
-    };
-    const pair = map[which];
-    if (!pair || !pair[0] || !pair[1]) return;
-    const [targetMenu, targetBtn] = pair;
-    const willOpen = !targetMenu.classList.contains('open');
+  function toggleMainMenu() {
+    if (!mainMenu || !menuPopBtn) return;
+    const willOpen = !mainMenu.classList.contains('open');
     closePopMenus();
     if (willOpen) {
-      targetMenu.classList.add('open');
-      const host = targetMenu.closest('.quick-bar, .head-right');
+      mainMenu.classList.add('open');
+      const host = mainMenu.closest('.head-right');
       if (host) host.classList.add('has-open');
-      targetBtn.classList.add('open');
-      targetBtn.setAttribute('aria-expanded', 'true');
+      menuPopBtn.classList.add('open');
+      menuPopBtn.setAttribute('aria-expanded', 'true');
       vibe(6);
     }
   }
@@ -1306,8 +1383,6 @@
   }
 
   function updateEngineUI() {
-    const engNames = { webrtc: 'WebRTC', native: 'Stream', sync: 'PCM' };
-    if (enginePopLbl) enginePopLbl.textContent = engNames[engine] || 'PCM';
     document.querySelectorAll('[data-engine]').forEach(el => el.classList.toggle('on', el.dataset.engine === engine));
   }
 
@@ -1367,10 +1442,6 @@
   function renderSourcesUI() {
     const srKhz = (sampleRate / 1000).toFixed(1) + ' kHz';
     if (srcPopRate) srcPopRate.textContent = srKhz;
-    const focusedApp = focusPid > 0 ? sourceApps.find(a => a.pid === focusPid) : null;
-    if (srcPopLbl) {
-      srcPopLbl.textContent = focusedApp ? focusedApp.proc : 'Semua App';
-    }
     if (srcAppInfo) {
       const nm = (activeSource && activeSource.name) ? activeSource.name : 'Semua Aplikasi';
       const ttl = (activeSource && activeSource.title) ? (' · ' + activeSource.title) : '';
@@ -1480,6 +1551,9 @@
     bufferMs = v; targetDelay = v / 1000;
     delayMsEl.textContent = String(v);
     delayTierEl.textContent = ' · ' + delayTierName(v);
+    if (bufFill) bufFill.style.width = (((v - 20) / 220) * 100).toFixed(1) + '%';
+    const activeTier = v <= 75 ? '35' : (v <= 175 ? '140' : '220');
+    bufPresets.forEach(p => p.classList.toggle('on', p.dataset.buf === activeTier));
     try { localStorage.setItem('resonix_delay_v30', String(v)); } catch (_) {}
     if (engine === 'webrtc') {
       applyWebRtcPlayoutTarget();
@@ -1667,9 +1741,7 @@
     const cnt = roomDevices.length;
     const unlocked = cnt >= 2;
 
-    // Mode pop-up pill & lock indicator (minimum 2 devices)
-    const modeNames = { mono: 'Mono', stereo: 'Stereo', surround: 'Surround' };
-    if (modePopLbl) modePopLbl.textContent = modeNames[roomMode] || 'Stereo';
+    // Mode indicator & lock state (minimum 2 devices)
     surrOpt.classList.toggle('dim', !unlocked);
     surrLockIco.style.display = unlocked ? 'none' : 'inline-block';
     modeMeta.textContent = unlocked
@@ -1776,10 +1848,10 @@
   function requestModeChange(mode) {
     if (!MODE_OPTS.includes(mode)) return;
     if (mode === 'surround' && roomDevices.length < 2) {
-      if (modePopMenu) {
-        modePopMenu.classList.remove('shake');
-        void modePopMenu.offsetWidth;
-        modePopMenu.classList.add('shake');
+      if (modeMenuSec) {
+        modeMenuSec.classList.remove('shake');
+        void modeMenuSec.offsetWidth;
+        modeMenuSec.classList.add('shake');
       }
       vibe([18, 40, 18]);
       modeMeta.textContent = 'Butuh 2 HP (' + roomDevices.length + '/2)';
@@ -3243,17 +3315,20 @@
   });
   playBtn.addEventListener('click', () => running ? stop() : start());
   muteBtn.addEventListener('click', toggleMute);
-  if (modePopBtn) modePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('mode'); });
-  if (themePopBtn) themePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('theme'); });
-  if (enginePopBtn) enginePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('engine'); });
-  if (srcPopBtn) srcPopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('src'); });
-  [modePopMenu, themePopMenu, enginePopMenu, srcPopMenu].forEach(m => { if (m) m.addEventListener('click', (e) => e.stopPropagation()); });
+  if (menuPopBtn) menuPopBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMainMenu(); });
+  if (mainMenu) mainMenu.addEventListener('click', (e) => e.stopPropagation());
   document.querySelectorAll('.pop-opt[data-mode]').forEach(b => b.addEventListener('click', () => requestModeChange(b.dataset.mode)));
   document.querySelectorAll('.pop-opt[data-engine]').forEach(b => b.addEventListener('click', () => { applyEngine(b.dataset.engine); closePopMenus(); }));
-  document.querySelectorAll('.th-opt').forEach(btn => btn.addEventListener('click', () => { applyTheme(btn.dataset.theme); closePopMenus(); }));
+  document.querySelectorAll('.th-opt').forEach(btn => btn.addEventListener('click', () => { applyTheme(btn.dataset.theme); }));
   document.addEventListener('click', () => closePopMenus());
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopMenus(); });
   ['input', 'change'].forEach(evt => delaySlider.addEventListener(evt, () => applyDelay(delaySlider.value)));
+  bufPresets.forEach(btn => btn.addEventListener('click', () => {
+    const target = Number(btn.dataset.buf) || 140;
+    delaySlider.value = String(target);
+    applyDelay(target);
+    vibe(6);
+  }));
 
   document.getElementById('eqReset').addEventListener('click', () => applyEqPreset('Flat', [0,0,0,0,0,0,0,0]));
   document.getElementById('eqResetPage').addEventListener('click', () => applyEqPreset('Flat', [0,0,0,0,0,0,0,0]));
