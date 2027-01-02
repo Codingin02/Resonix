@@ -264,7 +264,7 @@ class ResonixApp:
 
     def print_menu(self) -> None:
         print()
-        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v4.0 · all-in-one audio suite · interactive CLI{C_RST}")
+        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v4.1 · all-in-one audio suite · interactive CLI{C_RST}")
         print()
         print(f"  {C_CYAN}[1]{C_RST} {C_WHITE}Bluetooth         {C_DIM}HP ke laptop (native){C_RST}")
         print(f"  {C_CYAN}[2]{C_RST} {C_WHITE}Hotspot / Wi-Fi   {C_DIM}HP ke laptop (speaker HP tetap nyala; '2 mute' utk senyap){C_RST}")
@@ -462,7 +462,7 @@ class ResonixApp:
         port = st["port"]
         qr = cast_server.encode_qr(url)
         print()
-        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v4.0 · laptop -> hp (WebRTC UDP + Native + Sync){C_RST}")
+        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v4.1{C_RST}")
         print()
         print(cast_server.render_qr_terminal(qr))
         print()
@@ -470,20 +470,16 @@ class ResonixApp:
         print(f"  {C_WHITE}{url}{C_RST}  {C_DIM}({label0}){C_RST}")
         for alt_ip, alt_label in ips[1:]:
             print(f"  {C_DIM}alt  http://{alt_ip}:{port}  ({alt_label}){C_RST}")
-        rate_hz = int(st["sampleRate"])  # type: ignore[arg-type]
-        ch = int(st.get("channels", 2))  # type: ignore[arg-type]
-        ch_lbl = "4ch Quad native" if ch >= 4 else "2ch -> Matrix 4ch"
-        rate_khz = rate_hz / 1000.0
-        print(f"  {C_DIM}Sumber     {C_RST}{st['device']} ({rate_khz:.1f} kHz · 32-bit float · {ch_lbl})")
+        rate_khz = int(st["sampleRate"]) / 1000.0  # type: ignore[arg-type]
+        print(f"  {C_DIM}Sumber     {C_RST}{st['device']} · {rate_khz:.1f} kHz")
+        engines = []
         if cast_server.WEBRTC_READY:
-            print(f"  {C_DIM}WebRTC     {C_RST}{C_GREEN}Aktif{C_RST} (UDP Opus 510 kbps · 30-70ms · MediaMTX)")
+            engines.append("WebRTC (UDP)")
         if cast_server.FFMPEG_EXE:
-            print(f"  {C_DIM}Stream     {C_RST}FLAC 24-bit {url}/stream.flac · ALAC iOS {url}/hls/alac/live.m3u8 · AAC {url}/stream.aac")
-        print(f"  {C_DIM}Direct WAV {C_RST}{url}/stream.wav (32-bit float) · {url}/stream64.wav (64-bit float)")
-        print(f"  {C_DIM}Tip 96 kHz {C_RST}Naikkan di mmsys.cpl / Voicemeeter VAIO -> Resonix ikut otomatis")
-        if rate_hz <= 48000:
-            print(f"  {C_DIM}Info       Surround 3D terbuka otomatis mulai 2 device scan QR (2/3/4+ HP){C_RST}")
-        print(f"  {C_DIM}Pendengar  {C_RST}{st['listeners']}  {C_DIM}·  mode {st.get('mode', 'stereo')}  ·  'qr' / 'status' / 'stop 4'{C_RST}")
+            engines.append("Native (FLAC/ALAC)")
+        engines.append("Sync (PCM 3D)")
+        print(f"  {C_DIM}Mesin      {C_RST}{' · '.join(engines)}")
+        print(f"  {C_DIM}Pendengar  {C_RST}{st['listeners']} · {st.get('mode', 'stereo')} · 'qr' / 'status' / 'stop 4'")
         print()
 
     def cmd_cast(self, reprint_only: bool = False) -> None:

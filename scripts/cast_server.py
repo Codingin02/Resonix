@@ -24,7 +24,7 @@ import zlib
 from typing import Dict, List, Optional, Tuple
 
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-BUILD_TAG = "v4.0"
+BUILD_TAG = "v4.1"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -621,15 +621,98 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   .th-btn.on{border-color:var(--line-strong);color:var(--ink);background:var(--chip)}
   .swatch{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,0.28)}
 
-  /* Hero Stage: Radial Spectrum + Zoomed Transparent Nano Banana Logo + Vertical Level Rail */
+  /* Hero Zone: Compact Corner Pop-ups + Radial Spectrum + Zoomed Logo + Vertical Level Rail */
+  .hero-zone{position:relative;margin:2px 0 10px;z-index:10}
+  .corner-bar{display:flex;justify-content:flex-start;position:relative;z-index:25}
+  .corner-bar.has-open{z-index:80}
+  .corner-bar.top{margin-bottom:-12px}
+  .corner-bar.bot{margin-top:-12px}
+  .corner-pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 10px 5px 9px;border-radius:999px;
+    background:var(--glass-bg);border:1px solid var(--glass-edge);
+    color:var(--glass-ink);font-size:10.5px;font-weight:600;letter-spacing:.04em;
+    box-shadow:0 3px 10px rgba(0,0,0,0.28),inset 0 1px 0 rgba(255,255,255,0.26);
+    cursor:pointer;white-space:nowrap;
+    transition:border-color .15s ease,transform .12s ease,background .15s ease;
+  }
+  .corner-pill:active{transform:scale(0.95);border-color:var(--line-strong)}
+  .corner-pill.open{border-color:var(--line-strong);background:var(--deck-2)}
+  .cp-dot{width:6px;height:6px;border-radius:50%;background:var(--bronze);flex-shrink:0}
+  .cp-dot.live{background:var(--live);box-shadow:0 0 6px var(--live)}
+  .cp-chev{opacity:0.78;transition:transform .16s ease;flex-shrink:0}
+  .corner-pill.open .cp-chev{transform:rotate(180deg)}
+
+  .pop-menu{
+    display:none;position:absolute;left:0;z-index:60;
+    padding:10px;border-radius:16px;
+    background:rgba(26,19,14,0.92);
+    border:1px solid var(--line-strong);
+    box-shadow:0 18px 40px rgba(0,0,0,0.58),inset 0 1px 0 rgba(255,255,255,0.18);
+  }
+  [data-theme="mahogany"] .pop-menu{background:rgba(28,16,14,0.92)}
+  [data-theme="graphite"] .pop-menu{background:rgba(23,24,27,0.92)}
+  [data-theme="marantz"] .pop-menu{background:rgba(232,225,213,0.94)}
+  .pop-menu.pop-down{top:calc(100% + 6px);width:252px}
+  .pop-menu.pop-up{bottom:calc(100% + 6px);width:266px}
+  .pop-menu.open{
+    display:block;
+    -webkit-backdrop-filter:blur(12px) saturate(1.3);
+    backdrop-filter:blur(12px) saturate(1.3);
+    animation:popIn .15s cubic-bezier(.22,1.25,.36,1);
+  }
+  .pop-menu.shake{animation:segShake .34s ease}
+  @keyframes popIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+
+  .pop-head{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:0 4px 7px;margin-bottom:6px;border-bottom:1px solid var(--line);
+    font-size:10px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted);
+  }
+  .pop-badge{color:var(--silver-hi);font-weight:600;letter-spacing:.03em;text-transform:none;font-variant-numeric:tabular-nums}
+  .pop-badge.locked{color:var(--bronze)}
+
+  .pop-opt{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 9px;border-radius:10px;border:1px solid transparent;
+    background:transparent;color:var(--ink);text-align:left;cursor:pointer;
+    margin-bottom:4px;transition:background .12s ease,border-color .12s ease;
+  }
+  .pop-opt:last-child{margin-bottom:0}
+  .pop-opt.on{
+    border-color:var(--line-strong);
+    background:linear-gradient(180deg,rgba(199,146,86,0.28),rgba(199,146,86,0.12));
+  }
+  .pop-opt.dim{opacity:0.58}
+  .pop-opt:active{transform:scale(0.985)}
+  .pop-opt-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .pop-opt-title{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--silver-hi)}
+  .pop-opt-sub{font-size:10px;color:var(--muted);line-height:1.25}
+  .pop-check{
+    width:8px;height:8px;border-radius:50%;border:1.5px solid var(--line);
+    background:transparent;flex-shrink:0;
+  }
+  .pop-opt.on .pop-check{border-color:var(--bronze);background:var(--bronze);box-shadow:0 0 6px rgba(199,146,86,0.65)}
+  .pop-sep{height:1px;background:var(--line);margin:6px 0}
+  .pop-surr-btn{
+    width:100%;display:flex;align-items:center;gap:9px;text-align:left;
+    padding:7px 8px;border-radius:11px;border:1px solid var(--line);
+    background:var(--fader-track);color:var(--ink);cursor:pointer;
+    transition:border-color .14s ease,transform .12s ease;
+  }
+  .pop-surr-btn:active{transform:scale(0.98);border-color:var(--line-strong)}
+  .pop-surr-btn.ready{border-color:var(--line-strong)}
+  .pop-surr-btn .mini-quad{width:30px;height:30px;border-radius:8px;padding:6px;gap:4px}
+  .pop-surr-btn.ready .nav-sub{color:var(--live)}
+
   .hero-stage{
-    display:flex;align-items:center;justify-content:center;gap:12px;
-    margin:2px auto 12px;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    margin:0 auto;
     contain:layout style;
   }
   .dial-wrap{
     position:relative;
-    width:clamp(228px,64vw,264px);height:clamp(228px,64vw,264px);
+    width:clamp(216px,60vw,246px);height:clamp(216px,60vw,246px);
     flex-shrink:0;
     display:flex;align-items:center;justify-content:center;
   }
@@ -984,7 +1067,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     contain:layout style;
   }
   .foot-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-  .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:236px}
+  .foot-row span:last-child{color:var(--ink);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:276px}
   .copy-btn{
     padding:3px 9px;border-radius:7px;border:1px solid var(--line);
     background:var(--fader-track);color:var(--bronze);font-size:10px;font-weight:600;
@@ -1016,24 +1099,107 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <button class="th-btn" data-theme="graphite"><span class="swatch" style="background:linear-gradient(135deg,#3b3e45,#cfd4da)"></span>Graphite</button>
     </nav>
 
-    <section class="hero-stage" aria-label="Spektrum dan tombol daya">
-      <div class="dial-wrap">
-        <canvas id="spec" width="320" height="320"></canvas>
-        <button id="playBtn" class="wood-btn" aria-label="Play / Stop">
-          <img id="mainLogo" src="/logo.png" alt="Resonix" draggable="false">
+    <section class="hero-zone" aria-label="Spektrum, kontrol sudut, dan daya">
+      <div class="corner-bar top">
+        <button id="modePopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
+          <span id="modePopDot" class="cp-dot"></span>
+          <span id="modePopLbl">Stereo</span>
+          <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
+        <div id="modePopMenu" class="pop-menu pop-down sans" role="menu" aria-label="Mode suara">
+          <div class="pop-head"><span>Mode Suara</span><span id="modeMeta" class="pop-badge locked">0/2 HP</span></div>
+          <button class="pop-opt" type="button" data-mode="mono">
+            <span class="pop-opt-txt">
+              <span class="pop-opt-title">Mono</span>
+              <span class="pop-opt-sub">Gabung L+R &middot; 1 kanal</span>
+            </span>
+            <span class="pop-check"></span>
+          </button>
+          <button class="pop-opt on" type="button" data-mode="stereo">
+            <span class="pop-opt-txt">
+              <span class="pop-opt-title">Stereo</span>
+              <span class="pop-opt-sub">Kanan &amp; kiri normal</span>
+            </span>
+            <span class="pop-check"></span>
+          </button>
+          <button id="surrOpt" class="pop-opt dim" type="button" data-mode="surround">
+            <span class="pop-opt-txt">
+              <span class="pop-opt-title">
+                <svg id="surrLockIco" class="lock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span>Surround</span>
+              </span>
+              <span class="pop-opt-sub">3D multi-HP (min. 2 device)</span>
+            </span>
+            <span class="pop-check"></span>
+          </button>
+          <div class="pop-sep"></div>
+          <button id="openSurrBtn" class="pop-surr-btn" type="button">
+            <div class="mini-quad" id="miniQuad">
+              <span class="mq-dot"></span><span class="mq-dot"></span>
+              <span class="mq-dot"></span><span class="mq-dot"></span>
+            </div>
+            <div class="nav-meta">
+              <div class="nav-title" style="font-size:11px">Atur Ruang 3D</div>
+              <div id="surrCardSub" class="nav-sub" style="font-size:10px">Terkunci &middot; 0/2 HP</div>
+            </div>
+            <span class="chev-plain">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </span>
+          </button>
+        </div>
       </div>
 
-      <div class="vol-col sans">
-        <span id="volVal" class="vol-pct">100%</span>
-        <div id="volRail" class="vol-rail" role="slider" aria-label="Level" aria-valuemin="0" aria-valuemax="150" aria-valuenow="100" tabindex="0">
-          <div id="volFill" class="vol-fill"></div>
-          <div class="vol-unity"></div>
-          <div id="volHandle" class="vol-handle"></div>
+      <section class="hero-stage" aria-label="Spektrum dan tombol daya">
+        <div class="dial-wrap">
+          <canvas id="spec" width="320" height="320"></canvas>
+          <button id="playBtn" class="wood-btn" aria-label="Play / Stop">
+            <img id="mainLogo" src="/logo.png" alt="Resonix" draggable="false">
+          </button>
         </div>
-        <button id="muteBtn" class="mute-btn" aria-label="Mute">
-          <svg id="muteIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+
+        <div class="vol-col sans">
+          <span id="volVal" class="vol-pct">100%</span>
+          <div id="volRail" class="vol-rail" role="slider" aria-label="Level" aria-valuemin="0" aria-valuemax="150" aria-valuenow="100" tabindex="0">
+            <div id="volFill" class="vol-fill"></div>
+            <div class="vol-unity"></div>
+            <div id="volHandle" class="vol-handle"></div>
+          </div>
+          <button id="muteBtn" class="mute-btn" aria-label="Mute">
+            <svg id="muteIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <div class="corner-bar bot">
+        <button id="enginePopBtn" class="corner-pill sans" type="button" aria-haspopup="true" aria-expanded="false">
+          <span id="enginePopDot" class="cp-dot"></span>
+          <span id="enginePopLbl">WebRTC</span>
+          <svg class="cp-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
         </button>
+        <div id="enginePopMenu" class="pop-menu pop-up sans" role="menu" aria-label="Mesin audio">
+          <div class="pop-head"><span>Mesin Audio</span><span id="enginePopRate" class="pop-badge">UDP</span></div>
+          <button class="pop-opt on" type="button" data-engine="webrtc">
+            <span class="pop-opt-txt">
+              <span class="pop-opt-title">WebRTC</span>
+              <span class="pop-opt-sub">Opus 510 kbps &middot; UDP tercepat (30&ndash;70 ms)</span>
+            </span>
+            <span class="pop-check"></span>
+          </button>
+          <button class="pop-opt" type="button" data-engine="native">
+            <span class="pop-opt-txt">
+              <span class="pop-opt-title">Native</span>
+              <span class="pop-opt-sub">FLAC / ALAC / AAC &middot; Dekoder bawaan HP</span>
+            </span>
+            <span class="pop-check"></span>
+          </button>
+          <button class="pop-opt" type="button" data-engine="sync">
+            <span class="pop-opt-txt">
+              <span class="pop-opt-title">Sync</span>
+              <span class="pop-opt-sub">PCM 32-bit &middot; Khusus Surround 3D &amp; presisi</span>
+            </span>
+            <span class="pop-check"></span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -1051,21 +1217,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
       <div class="glass-block">
         <div class="glass-head">
-          <span class="glass-title">Mesin</span>
-          <span id="engineMeta" class="glass-spec">Anti-Lag &middot; Lossless</span>
-        </div>
-        <div id="eSeg" class="glass-seg cols-3" style="--seg-count:3" role="radiogroup" aria-label="Mesin audio">
-          <div class="glass-thumb"></div>
-          <span class="glass-opt on" data-engine="webrtc">WebRTC</span>
-          <span class="glass-opt" data-engine="native">Native</span>
-          <span class="glass-opt" data-engine="sync">Sync</span>
-        </div>
-      </div>
-
-      <div class="glass-block">
-        <div class="glass-head">
           <span class="glass-title">Kualitas</span>
-          <span id="qSpec" class="glass-spec">48.0 kHz &middot; 24-bit Lossless</span>
+          <span id="qSpec" class="glass-spec">48.0 kHz &middot; Opus &middot; 510 kbps</span>
         </div>
         <div id="qSeg" class="glass-seg cols-4" style="--seg-count:4" role="radiogroup" aria-label="Kualitas audio">
           <div class="glass-thumb"></div>
@@ -1075,38 +1228,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
           <span class="glass-opt on" data-q="hires">Hi-Res</span>
         </div>
       </div>
-
-      <div class="glass-block">
-        <div class="glass-head">
-          <span class="glass-title">Mode</span>
-          <span id="modeMeta" class="glass-spec locked">Surround 0/2</span>
-        </div>
-        <div id="mSeg" class="glass-seg cols-3" style="--seg-count:3" role="radiogroup" aria-label="Mode suara">
-          <div class="glass-thumb"></div>
-          <span class="glass-opt" data-mode="mono">Mono</span>
-          <span class="glass-opt on" data-mode="stereo">Stereo</span>
-          <span id="surrOpt" class="glass-opt dim" data-mode="surround">
-            <svg id="surrLockIco" class="lock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>Surround</span>
-          </span>
-        </div>
-      </div>
     </div>
-
-    <!-- Compact 3D Surround Room Entry (Opens #surround sub-page) -->
-    <button id="openSurrBtn" class="nav-card sans" type="button">
-      <div class="mini-quad" id="miniQuad">
-        <span class="mq-dot"></span><span class="mq-dot"></span>
-        <span class="mq-dot"></span><span class="mq-dot"></span>
-      </div>
-      <div class="nav-meta">
-        <div class="nav-title">Ruang 3D Surround</div>
-        <div id="surrCardSub" class="nav-sub">Terkunci &middot; 0/2 device</div>
-      </div>
-      <span class="chev-plain">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-      </span>
-    </button>
 
     <!-- Compact 8-Band Hold-Slide Equalizer Card (Arrow opens #eq Presets Page) -->
     <div class="ctrl-box sans">
@@ -1132,7 +1254,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div class="foot-row"><span>Format</span><span id="fmtInfo">Hi-Res &middot; 48.0 kHz &middot; Lossless</span></div>
       <div class="foot-row"><span>Perangkat</span><span id="listenerCnt">-</span></div>
       <div class="foot-row"><span>Player Luar</span><button id="copyStreamBtn" class="copy-btn" type="button">Salin URL</button></div>
-      <div class="foot-row"><span>Versi</span><span>Resonix v4.0</span></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v4.1</span></div>
     </footer>
   </section>
 
@@ -1223,6 +1345,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 </main>
 
 <audio id="nativeOut" playsinline webkit-playsinline preload="none" style="display:none"></audio>
+<audio id="rtcSink" playsinline webkit-playsinline muted style="display:none"></audio>
 <audio id="keepAlive" src="/keepalive.wav" playsinline webkit-playsinline loop preload="auto" style="display:none"></audio>
 
 <script>
@@ -1283,7 +1406,15 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const devName = document.getElementById('devName');
   const fmtInfo = document.getElementById('fmtInfo');
   const qSpec = document.getElementById('qSpec');
-  const engineMeta = document.getElementById('engineMeta');
+  const modePopBtn = document.getElementById('modePopBtn');
+  const modePopMenu = document.getElementById('modePopMenu');
+  const modePopLbl = document.getElementById('modePopLbl');
+  const modePopDot = document.getElementById('modePopDot');
+  const enginePopBtn = document.getElementById('enginePopBtn');
+  const enginePopMenu = document.getElementById('enginePopMenu');
+  const enginePopLbl = document.getElementById('enginePopLbl');
+  const enginePopDot = document.getElementById('enginePopDot');
+  const enginePopRate = document.getElementById('enginePopRate');
   const copyStreamBtn = document.getElementById('copyStreamBtn');
   const modeMeta = document.getElementById('modeMeta');
   const surrOpt = document.getElementById('surrOpt');
@@ -1302,6 +1433,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   const canvas = document.getElementById('spec');
   const ctx2d = canvas.getContext('2d');
   const nativeOut = document.getElementById('nativeOut');
+  const rtcSink = document.getElementById('rtcSink');
   const keepAlive = document.getElementById('keepAlive');
 
   const viewHome = document.getElementById('viewHome');
@@ -1342,6 +1474,20 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let lastVolume = 100;
   let engine = SERVER_HAS_WEBRTC ? 'webrtc' : (SERVER_HAS_FFMPEG ? 'native' : 'sync');
   let rtcPc = null;
+  let rtcSourceNode = null;
+  let rtcAudioViaWebAudio = false;
+  let rtcWebAudioVerified = false;
+  let rtcWatchdog = null;
+  let rtcSilentSince = 0;
+  let nativeSourceNode = null;
+  let remoteSpec = new Uint8Array(32);
+  let remoteSpecAt = 0;
+  let remoteSpecPeak = 0;
+  let rtcPrevBytes = 0;
+  let rtcPrevStatsTs = 0;
+  let rtcPrevJbDelay = 0;
+  let rtcPrevJbCount = 0;
+  let nativeLiveBps = 0;
   let nativeFallbackUsed = false;
   let switchingEngine = false;
   let quality = 'hires';
@@ -1396,6 +1542,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let gainNode = null;
   let analyser = null;
   let freqData = null;
+  let timeData = null;
   let dialGrad = null;
   let lastDialDraw = 0;
   let lastRoomDraw = 0;
@@ -1419,7 +1566,28 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function nowPerf() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
 
   // ---- Multi-view hash router ----
+  function closePopMenus() {
+    if (modePopMenu) { modePopMenu.classList.remove('open'); if (modePopMenu.parentElement) modePopMenu.parentElement.classList.remove('has-open'); }
+    if (modePopBtn) { modePopBtn.classList.remove('open'); modePopBtn.setAttribute('aria-expanded', 'false'); }
+    if (enginePopMenu) { enginePopMenu.classList.remove('open'); if (enginePopMenu.parentElement) enginePopMenu.parentElement.classList.remove('has-open'); }
+    if (enginePopBtn) { enginePopBtn.classList.remove('open'); enginePopBtn.setAttribute('aria-expanded', 'false'); }
+  }
+  function togglePopMenu(which) {
+    const isMode = (which === 'mode');
+    const targetMenu = isMode ? modePopMenu : enginePopMenu;
+    const targetBtn = isMode ? modePopBtn : enginePopBtn;
+    const willOpen = !targetMenu.classList.contains('open');
+    closePopMenus();
+    if (willOpen) {
+      targetMenu.classList.add('open');
+      if (targetMenu.parentElement) targetMenu.parentElement.classList.add('has-open');
+      targetBtn.classList.add('open');
+      targetBtn.setAttribute('aria-expanded', 'true');
+      vibe(6);
+    }
+  }
   function showView(name) {
+    closePopMenus();
     const v = (name === 'eq' || name === 'surround') ? name : 'home';
     activeView = v;
     viewHome.classList.toggle('active', v === 'home');
@@ -1427,12 +1595,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     viewSurr.classList.toggle('active', v === 'surround');
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (v === 'home') {
-      if (eGlassCtrl) eGlassCtrl.sync(true);
       if (qGlassCtrl) qGlassCtrl.sync(true);
-      if (mGlassCtrl) mGlassCtrl.sync(true);
       renderVolumeUI();
       cancelAnimationFrame(roomRafId);
-      if (running && engine === 'sync' && !document.hidden) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
+      if (running && !document.hidden) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
       else drawDial();
     } else if (v === 'surround') {
       cancelAnimationFrame(rafId);
@@ -1517,9 +1683,15 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     statusText.textContent = text;
   }
 
+  function formatBps(bps) {
+    const n = Number(bps) || 0;
+    if (n <= 0) return '';
+    return n >= 1000000 ? (n / 1000000).toFixed(2) + ' Mbps' : Math.round(n / 1000) + ' kbps';
+  }
+
   function nativeStreamUrl(fallbackAac) {
     if (isIOS) {
-      if (fallbackAac || quality !== 'hires') return quality === 'low' ? '/stream_low.aac' : '/stream.aac';
+      if (fallbackAac || quality !== 'hires') return quality === 'low' ? '/stream_low.aac?boost=1' : '/stream.aac?boost=1';
       return '/hls/alac/live.m3u8';
     }
     if (fallbackAac) return quality === 'low' ? '/stream_low.aac' : '/stream.aac';
@@ -1531,14 +1703,14 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function nativeFormatText() {
     if (isIOS) {
-      if (quality === 'hires' && !nativeFallbackUsed) return 'ALAC 24-bit Lossless';
-      return quality === 'low' ? 'AAC 192 kbps' : 'AAC 320 kbps';
+      if (quality === 'hires' && !nativeFallbackUsed) return 'ALAC 24-bit';
+      return quality === 'low' ? 'AAC 192k' : 'AAC 320k';
     }
-    if (nativeFallbackUsed) return quality === 'low' ? 'AAC 192 kbps' : 'AAC 320 kbps';
-    if (quality === 'hires') return 'FLAC 24-bit Lossless';
-    if (quality === 'cd') return 'FLAC 16-bit Lossless';
-    if (quality === 'std') return 'AAC 320 kbps';
-    return 'AAC 192 kbps';
+    if (nativeFallbackUsed) return quality === 'low' ? 'AAC 192k' : 'AAC 320k';
+    if (quality === 'hires') return 'FLAC 24-bit';
+    if (quality === 'cd') return 'FLAC 16-bit';
+    if (quality === 'std') return 'AAC 320k';
+    return 'AAC 192k';
   }
 
   function getExternalStreamPath() {
@@ -1548,13 +1720,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function updateEngineUI() {
-    if (engineMeta) {
-      if (engine === 'webrtc') engineMeta.textContent = 'UDP Real-Time · Opus 510k';
-      else if (engine === 'native') engineMeta.textContent = 'Anti-Lag · ' + nativeFormatText();
-      else engineMeta.textContent = 'Low-Latency · EQ · 3D';
-    }
+    const engNames = { webrtc: 'WebRTC', native: 'Native', sync: 'Sync' };
+    if (enginePopLbl) enginePopLbl.textContent = engNames[engine] || 'Sync';
+    if (enginePopDot) enginePopDot.classList.toggle('live', running);
     document.querySelectorAll('[data-engine]').forEach(el => el.classList.toggle('on', el.dataset.engine === engine));
-    if (eGlassCtrl) eGlassCtrl.sync(true);
   }
 
   function updateFormatLabel() {
@@ -1562,25 +1731,30 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const effRate = sampleRate / info.div;
     const effKhz = (effRate / 1000).toFixed(1);
     if (engine === 'webrtc') {
-      qSpec.textContent = '48.0 kHz · Opus 510 kbps · UDP';
-      fmtInfo.textContent = 'WebRTC UDP · 48.0 kHz · Opus 510k';
+      const rate = (running && rxRateText) ? rxRateText : '510 kbps';
+      qSpec.textContent = '48.0 kHz · Opus · ' + rate;
+      fmtInfo.textContent = 'WebRTC (UDP) · 48.0 kHz · Opus · ' + rate;
+      if (enginePopRate) enginePopRate.textContent = rate + ' · UDP';
       updateEngineUI();
       return;
     }
     if (engine === 'native') {
       const nf = nativeFormatText();
-      qSpec.textContent = effKhz + ' kHz · ' + nf;
-      fmtInfo.textContent = info.name + ' · ' + effKhz + ' kHz · ' + nf;
+      const rate = (running && rxRateText) ? (' · ' + rxRateText) : '';
+      qSpec.textContent = effKhz + ' kHz · ' + nf + rate;
+      fmtInfo.textContent = 'Native (HTTP) · ' + effKhz + ' kHz · ' + nf + rate;
+      if (enginePopRate) enginePopRate.textContent = (running && rxRateText) ? rxRateText : nf;
       updateEngineUI();
       return;
     }
     const chCount = (roomMode === 'surround' && roomDevices.length >= 2) ? 1 : 2;
     const nomBps = effRate * chCount * info.bitNum;
-    const nomStr = nomBps >= 1000000 ? (nomBps / 1000000).toFixed(2) + ' Mbps' : Math.round(nomBps / 1000) + ' kbps';
+    const nomStr = formatBps(nomBps);
     const rateStr = (running && rxRateText) ? rxRateText : nomStr;
-    const spec = effKhz + ' kHz · ' + info.bits + ' · ' + rateStr;
+    const spec = effKhz + ' kHz · PCM ' + info.bits + ' · ' + rateStr;
     qSpec.textContent = spec;
-    fmtInfo.textContent = info.name + ' · ' + spec + (roomMode === 'surround' ? ' · Quad' : '');
+    fmtInfo.textContent = 'Sync · ' + effKhz + ' kHz · ' + info.bitNum + '-bit · ' + rateStr + (roomMode === 'surround' ? ' · 3D' : '');
+    if (enginePopRate) enginePopRate.textContent = rateStr;
     updateEngineUI();
   }
 
@@ -1591,13 +1765,24 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
   function sendTune() { wsSend({ type: 'tune', bufferMs: bufferMs, quality: quality, engine: engine }); }
 
+  function applyWebRtcPlayoutTarget() {
+    if (!rtcPc || typeof rtcPc.getReceivers !== 'function') return;
+    const ms = clamp(bufferMs, 20, 240);
+    rtcPc.getReceivers().forEach(r => {
+      try { if ('jitterBufferTarget' in r) r.jitterBufferTarget = ms; } catch (_) {}
+      try { if ('playoutDelayHint' in r) r.playoutDelayHint = ms / 1000; } catch (_) {}
+    });
+  }
+
   function applyDelay(ms) {
     const v = clamp(Math.round(Number(ms)), 20, 240);
     bufferMs = v; targetDelay = v / 1000;
     delayMsEl.textContent = String(v);
     delayTierEl.textContent = ' · ' + delayTierName(v);
     try { localStorage.setItem('resonix_delay_v30', String(v)); } catch (_) {}
-    if (audioCtx && running && engine === 'sync' && roomMode !== 'surround') {
+    if (engine === 'webrtc') {
+      applyWebRtcPlayoutTarget();
+    } else if (audioCtx && running && engine === 'sync' && roomMode !== 'surround') {
       const now = audioCtx.currentTime;
       const maxEnd = now + targetDelay + 0.06;
       const kept = [];
@@ -1641,9 +1826,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (softClip) softClip.curve = makeSoftClipCurve(quality === 'hires' ? 1.35 : 1.55, 0.97);
   }
 
-  let eGlassCtrl = null;
   let qGlassCtrl = null;
-  let mGlassCtrl = null;
 
   function applyEngine(eng) {
     let want = eng;
@@ -1653,6 +1836,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (want === engine) { updateEngineUI(); return; }
     engine = want;
     nativeFallbackUsed = false;
+    rxRateText = '';
+    nativeLiveBps = 0;
     try { localStorage.setItem('resonix_engine_v40', engine); } catch (_) {}
     if (engine !== 'sync' && roomMode === 'surround') {
       wsSend({ type: 'set_mode', mode: 'stereo' });
@@ -1668,16 +1853,15 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       cancelAnimationFrame(rafId);
       lastLiveBufTxt = ''; liveBufEl.textContent = '';
       if (engine === 'webrtc') {
-        drawDial();
         startWebRtcStream();
       } else if (engine === 'native') {
-        drawDial();
         startNativeStream(false);
       } else {
-        setupAudio();
+        setupAudio(true);
         nextTime = 0;
-        if (!document.hidden && activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
       }
+      if (!document.hidden && activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
+      else drawDial();
       setTimeout(() => { switchingEngine = false; }, 160);
     } else {
       drawDial();
@@ -1773,17 +1957,19 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const cnt = roomDevices.length;
     const unlocked = cnt >= 2;
 
-    // Mode switch lock indicator (minimum 2 devices)
+    // Mode pop-up pill & lock indicator (minimum 2 devices)
+    const modeNames = { mono: 'Mono', stereo: 'Stereo', surround: 'Surround' };
+    if (modePopLbl) modePopLbl.textContent = modeNames[roomMode] || 'Stereo';
+    if (modePopDot) modePopDot.classList.toggle('live', unlocked && roomMode === 'surround');
     surrOpt.classList.toggle('dim', !unlocked);
-    surrLockIco.style.display = unlocked ? 'none' : 'block';
+    surrLockIco.style.display = unlocked ? 'none' : 'inline-block';
     modeMeta.textContent = unlocked
-      ? (roomMode === 'surround' ? ('Surround Aktif · ' + cnt + ' HP') : ('Siap · ' + cnt + ' HP'))
-      : ('Surround ' + cnt + '/2');
+      ? (roomMode === 'surround' ? ('Aktif · ' + cnt + ' HP') : ('Siap · ' + cnt + ' HP'))
+      : (cnt + '/2 HP');
     modeMeta.classList.toggle('locked', !unlocked);
     document.querySelectorAll('[data-mode]').forEach(el => el.classList.toggle('on', el.dataset.mode === roomMode));
-    if (mGlassCtrl) mGlassCtrl.sync(true);
 
-    // Home Ruang 3D card
+    // Atur Ruang 3D entry inside Mode pop-up
     openSurrBtn.classList.toggle('ready', unlocked && roomMode === 'surround');
     const mqDots = miniQuad.querySelectorAll('.mq-dot');
     mqDots.forEach((d, idx) => d.classList.toggle('on', idx < cnt));
@@ -1793,9 +1979,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       const dPct = me ? Math.round(distGainFactor(me.x, me.z) * 100) : 100;
       surrCardSub.textContent = 'Aktif · ' + cnt + ' HP · ' + myRole + ' (' + dPct + '%)';
     } else if (unlocked) {
-      surrCardSub.textContent = 'Siap (' + cnt + ' HP) · Geser Mode ke Surround';
+      surrCardSub.textContent = 'Siap (' + cnt + ' HP) · Pilih Surround';
     } else {
-      surrCardSub.textContent = 'Terkunci · ' + cnt + '/2 device';
+      surrCardSub.textContent = 'Terkunci · ' + cnt + '/2 HP';
     }
 
     // Footer count
@@ -1884,13 +2070,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function requestModeChange(mode) {
     if (!MODE_OPTS.includes(mode)) return;
     if (mode === 'surround' && roomDevices.length < 2) {
-      const mSeg = document.getElementById('mSeg');
-      mSeg.classList.remove('shake');
-      void mSeg.offsetWidth;
-      mSeg.classList.add('shake');
+      if (modePopMenu) {
+        modePopMenu.classList.remove('shake');
+        void modePopMenu.offsetWidth;
+        modePopMenu.classList.add('shake');
+      }
       vibe([18, 40, 18]);
-      modeMeta.textContent = 'Butuh 2 Device (' + roomDevices.length + '/2)';
-      if (mGlassCtrl) mGlassCtrl.sync(true);
+      modeMeta.textContent = 'Butuh 2 HP (' + roomDevices.length + '/2)';
       return;
     }
     if (mode === 'surround' && engine !== 'sync') {
@@ -1902,6 +2088,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       roomMode = mode;
       renderRoomState();
     }
+    closePopMenus();
   }
 
   // ---- iOS Liquid Glass Hold-Pop-Slide Segmented Control ----
@@ -1994,6 +2181,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     });
     window.addEventListener('mouseup', () => { if (activeInput === 'mouse') endInteraction(true); });
     window.addEventListener('blur', () => endInteraction(false));
+    if (typeof ResizeObserver === 'function') {
+      try { new ResizeObserver(() => sync(true)).observe(segEl); } catch (_) {}
+    }
     sync(true);
     return { sync };
   }
@@ -2009,13 +2199,36 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     volRail.classList.toggle('muted', muted || pct === 0);
     volRail.setAttribute('aria-valuenow', String(pct));
   }
+  function syncOutputGains() {
+    if (gainNode && audioCtx) {
+      gainNode.gain.setTargetAtTime(muted ? 0 : volumeGainForPct(volumePct), audioCtx.currentTime, 0.012);
+    }
+    try {
+      if (nativeSourceNode) {
+        nativeOut.muted = false;
+        nativeOut.volume = 1.0;
+      } else {
+        nativeOut.muted = muted;
+        nativeOut.volume = muted ? 0 : clamp(volumePct / 100, 0, 1);
+      }
+    } catch (_) {}
+    try {
+      if (rtcAudioViaWebAudio) {
+        rtcSink.muted = true;
+        rtcSink.volume = 1.0;
+      } else {
+        rtcSink.muted = muted;
+        rtcSink.volume = muted ? 0 : clamp(volumePct / 100, 0, 1);
+      }
+    } catch (_) {}
+  }
+
   function setVolume(valPct) {
     const v = clamp(Math.round(Number(valPct)), 0, 150);
     volumePct = v;
     if (v > 0) { lastVolume = v; if (muted) { muted = false; muteBtn.classList.remove('muted'); } }
     renderVolumeUI(); updateMuteIcon();
-    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : volumeGainForPct(v), audioCtx.currentTime, 0.012);
-    try { nativeOut.muted = muted; nativeOut.volume = muted ? 0 : clamp(v / 100, 0, 1); } catch (_) {}
+    syncOutputGains();
   }
   function updateMuteIcon() {
     const off = muted || volumePct === 0;
@@ -2027,8 +2240,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     muted = !muted; muteBtn.classList.toggle('muted', muted);
     if (!muted && volumePct === 0) setVolume(lastVolume || 100);
     renderVolumeUI(); updateMuteIcon();
-    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(muted ? 0 : volumeGainForPct(volumePct), audioCtx.currentTime, 0.012);
-    try { nativeOut.muted = muted; nativeOut.volume = muted ? 0 : clamp(volumePct / 100, 0, 1); } catch (_) {}
+    syncOutputGains();
   }
   (() => {
     let input = null, armed = false, timer = null, startY = 0, startVol = 100;
@@ -2530,9 +2742,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (myClientId) chimePulseUntil[myClientId] = nowPerf() + 900;
   }
 
-  // ---- Circular 64-Bar Radial Spectrum (Batched 2-draw-call, 20fps Sync, static ring Native) ----
+  // ---- Circular 64-Bar Radial Spectrum (Batched 2-draw-call, Live across WebRTC / Native / Sync) ----
   function drawDial(ts) {
-    const animate = running && engine === 'sync' && !document.hidden && activeView === 'home';
+    const animate = running && !document.hidden && activeView === 'home';
     if (animate && typeof ts === 'number' && ts - lastDialDraw < 48) {
       rafId = requestAnimationFrame(drawDial);
       return;
@@ -2544,26 +2756,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
     ctx2d.clearRect(0, 0, w, h);
-    ctx2d.strokeStyle = (running && engine !== 'sync') ? specB : 'rgba(207,211,217,0.16)';
-    ctx2d.lineWidth = (running && engine !== 'sync') ? 2.4 : 1.4;
+    ctx2d.strokeStyle = running ? specB : 'rgba(207,211,217,0.16)';
+    ctx2d.lineWidth = running ? 2.0 : 1.4;
     ctx2d.beginPath(); ctx2d.arc(cx, cy, baseR - 4, 0, Math.PI * 2); ctx2d.stroke();
     ctx2d.lineCap = 'round';
-    if (running && engine !== 'sync') {
-      // Static crisp bronze active halo -> ZERO FPS loop overhead in WebRTC / Native mode!
-      ctx2d.strokeStyle = specB; ctx2d.lineWidth = 2.2; ctx2d.globalAlpha = 0.72;
-      ctx2d.beginPath();
-      for (let i = 0; i < BARS; i++) {
-        const len = (i % 4 === 0) ? 11 : 5;
-        const c = BAR_COS[i], s = BAR_SIN[i];
-        ctx2d.moveTo(cx + c * baseR, cy + s * baseR);
-        ctx2d.lineTo(cx + c * (baseR + len), cy + s * (baseR + len));
-      }
-      ctx2d.stroke();
-      ctx2d.globalAlpha = 1;
-      return;
-    }
-    if (running && analyser && freqData) analyser.getByteFrequencyData(freqData);
-    const active = running && engine === 'sync';
+    const active = running;
+    const useLocal = active && !!analyser && !!freqData && (
+      engine === 'sync' ||
+      (engine === 'webrtc' && rtcAudioViaWebAudio && rtcWebAudioVerified) ||
+      (engine === 'native' && !!nativeSourceNode)
+    );
+    const useRemote = active && !useLocal && (nowPerf() - remoteSpecAt < 1200);
+    if (useLocal) analyser.getByteFrequencyData(freqData);
     // Path 1: Silver base segments (single batched draw call)
     ctx2d.strokeStyle = active ? specA : mutedCol;
     ctx2d.lineWidth = active ? 2.6 : 1.4;
@@ -2571,9 +2775,11 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     ctx2d.beginPath();
     for (let i = 0; i < BARS; i++) {
       let target = 0;
-      if (active && freqData) {
-        const hi = i < BARS / 2 ? i : (BARS - 1 - i);
+      const hi = i < BARS / 2 ? i : (BARS - 1 - i);
+      if (useLocal && freqData) {
         target = freqData[Math.min(freqData.length - 1, Math.floor(hi * 2.2) + 1)] / 255.0;
+      } else if (useRemote) {
+        target = remoteSpec[Math.min(31, hi)] / 255.0;
       }
       const v = smoothBars[i] * 0.72 + target * 0.28;
       smoothBars[i] = v < 0.008 ? 0 : v;
@@ -2605,13 +2811,28 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (animate) rafId = requestAnimationFrame(drawDial);
   }
 
+  function setPlaybackAudioSession() {
+    try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+  }
+
   function startNativeStream(fallbackAac) {
     nativeFallbackUsed = !!fallbackAac;
-    const url = nativeStreamUrl(nativeFallbackUsed) + '?t=' + Date.now();
+    setPlaybackAudioSession();
+    if (!isIOS) {
+      setupAudio(false);
+      if (audioCtx && !nativeSourceNode) {
+        try {
+          nativeSourceNode = audioCtx.createMediaElementSource(nativeOut);
+          nativeSourceNode.connect(inputBus);
+        } catch (_) {}
+      }
+    }
+    const base = nativeStreamUrl(nativeFallbackUsed);
+    const sep = base.indexOf('?') >= 0 ? '&' : '?';
+    const url = base + sep + 't=' + Date.now();
     try { nativeOut.pause(); } catch (_) {}
     nativeOut.src = url;
-    nativeOut.muted = muted;
-    try { nativeOut.volume = muted ? 0 : clamp(volumePct / 100, 0, 1); } catch (_) {}
+    syncOutputGains();
     setStatus('wait', 'Buffering...');
     updateFormatLabel();
     const p = nativeOut.play();
@@ -2634,10 +2855,24 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function stopWebRtcStream() {
+    if (rtcWatchdog) { clearInterval(rtcWatchdog); rtcWatchdog = null; }
+    if (rtcSourceNode) {
+      try { rtcSourceNode.disconnect(); } catch (_) {}
+      rtcSourceNode = null;
+    }
+    rtcAudioViaWebAudio = false;
+    rtcWebAudioVerified = false;
+    rtcSilentSince = 0;
     if (rtcPc) {
       try { rtcPc.oniceconnectionstatechange = null; rtcPc.onconnectionstatechange = null; rtcPc.ontrack = null; rtcPc.close(); } catch (_) {}
       rtcPc = null;
     }
+    try {
+      rtcSink.pause();
+      rtcSink.srcObject = null;
+      rtcSink.removeAttribute('src');
+      rtcSink.load();
+    } catch (_) {}
     stopNativeStream();
   }
 
@@ -2647,13 +2882,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       else applyEngine('sync');
       return;
     }
-    // Unlock iOS Safari media element synchronously during tap gesture before async WHEP fetch
-    try {
-      nativeOut.src = '/keepalive.wav';
-      nativeOut.muted = muted;
-      const up = nativeOut.play();
-      if (up && up.catch) up.catch(() => {});
-    } catch (_) {}
+    stopWebRtcStream();
+    setPlaybackAudioSession();
+    setupAudio(true);
+    rtcPrevBytes = 0; rtcPrevStatsTs = 0;
+    rtcPrevJbDelay = 0; rtcPrevJbCount = 0;
+    rtcWebAudioVerified = false; rtcSilentSince = 0;
 
     setStatus('wait', 'WebRTC UDP...');
     updateFormatLabel();
@@ -2663,11 +2897,56 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     pc.ontrack = (ev) => {
       if (rtcPc !== pc || !running || engine !== 'webrtc') return;
       const ms = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
-      nativeOut.removeAttribute('src');
-      nativeOut.srcObject = ms;
-      nativeOut.muted = muted;
-      try { nativeOut.volume = muted ? 0 : clamp(volumePct / 100, 0, 1); } catch (_) {}
-      nativeOut.play().catch(() => {});
+      rtcSink.srcObject = ms;
+      rtcSink.muted = true;
+      rtcSink.volume = 1.0;
+      rtcSink.play().catch(() => {});
+      if (audioCtx && inputBus) {
+        try {
+          if (rtcSourceNode) { try { rtcSourceNode.disconnect(); } catch (_) {} }
+          rtcSourceNode = audioCtx.createMediaStreamSource(ms);
+          rtcSourceNode.connect(inputBus);
+          rtcAudioViaWebAudio = true;
+        } catch (_) {
+          rtcAudioViaWebAudio = false;
+        }
+      } else {
+        rtcAudioViaWebAudio = false;
+      }
+      applyWebRtcPlayoutTarget();
+      syncOutputGains();
+      if (rtcWatchdog) { clearInterval(rtcWatchdog); rtcWatchdog = null; }
+      if (rtcAudioViaWebAudio && analyser && timeData) {
+        rtcWatchdog = setInterval(() => {
+          if (!running || engine !== 'webrtc' || !rtcAudioViaWebAudio || rtcWebAudioVerified) {
+            clearInterval(rtcWatchdog); rtcWatchdog = null; return;
+          }
+          analyser.getByteTimeDomainData(timeData);
+          let peakDev = 0;
+          for (let i = 0; i < timeData.length; i++) {
+            const d = Math.abs(timeData[i] - 128);
+            if (d > peakDev) peakDev = d;
+          }
+          if (peakDev >= 2) {
+            rtcWebAudioVerified = true;
+            clearInterval(rtcWatchdog); rtcWatchdog = null;
+            return;
+          }
+          if (remoteSpecPeak >= 18 && (nowPerf() - remoteSpecAt < 1000)) {
+            if (!rtcSilentSince) rtcSilentSince = nowPerf();
+            else if (nowPerf() - rtcSilentSince >= 1600) {
+              try { if (rtcSourceNode) rtcSourceNode.disconnect(); } catch (_) {}
+              rtcSourceNode = null;
+              rtcAudioViaWebAudio = false;
+              syncOutputGains();
+              rtcSink.play().catch(() => {});
+              clearInterval(rtcWatchdog); rtcWatchdog = null;
+            }
+          } else {
+            rtcSilentSince = 0;
+          }
+        }, 300);
+      }
     };
     const onState = () => {
       if (rtcPc !== pc || !running || engine !== 'webrtc') return;
@@ -2718,26 +2997,32 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       setStatus('live', 'Live · Native');
       updateFormatLabel();
       updateMediaSession(true);
-    } else if (running && engine === 'webrtc' && nativeOut.srcObject) {
-      setStatus('live', 'Live · UDP');
-      updateFormatLabel();
-      updateMediaSession(true);
     }
   });
   nativeOut.addEventListener('waiting', () => {
     if (running && engine === 'native') setStatus('wait', 'Buffering...');
   });
   nativeOut.addEventListener('pause', () => {
-    if (running && (engine === 'native' || engine === 'webrtc') && !switchingEngine && nativeOut.srcObject) stop();
-    else if (running && engine === 'native' && !switchingEngine) stop();
+    if (running && engine === 'native' && !switchingEngine) stop();
   });
   nativeOut.addEventListener('error', () => {
     if (running && engine === 'native' && !nativeFallbackUsed) startNativeStream(true);
   });
+  rtcSink.addEventListener('playing', () => {
+    if (running && engine === 'webrtc' && rtcSink.srcObject) {
+      setStatus('live', 'Live · UDP');
+      updateFormatLabel();
+      updateMediaSession(true);
+    }
+  });
+  rtcSink.addEventListener('pause', () => {
+    if (running && engine === 'webrtc' && !rtcAudioViaWebAudio && !switchingEngine) stop();
+  });
 
   // ---- Web Audio Graph (Android-Safe Playback Context + Dynamic Bypass + Post-Limiter 3D Distance) ----
-  function setupAudio() {
-    try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+  function setupAudio(withKeepAlive) {
+    const keepOn = (withKeepAlive !== false);
+    setPlaybackAudioSession();
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       try { audioCtx = new AC({ latencyHint: 'playback', sampleRate: sampleRate || 48000 }); }
@@ -2771,6 +3056,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.72;
       freqData = new Uint8Array(analyser.frequencyBinCount);
+      timeData = new Uint8Array(analyser.fftSize);
 
       inputBus.connect(subGuard);
       gainNode.connect(softClip);
@@ -2791,8 +3077,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       const uBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 48000);
       const uSrc = audioCtx.createBufferSource(); uSrc.buffer = uBuf; uSrc.connect(audioCtx.destination); uSrc.start(0);
     } catch (_) {}
-    keepAlive.volume = 0.01;
-    try { keepAlive.play().catch(() => {}); } catch (_) {}
+    if (keepOn) {
+      keepAlive.volume = 0.01;
+      try { keepAlive.play().catch(() => {}); } catch (_) {}
+    } else {
+      try { keepAlive.pause(); } catch (_) {}
+    }
     nextTime = 0;
   }
 
@@ -2993,13 +3283,22 @@ PLAYER_HTML = r"""<!DOCTYPE html>
           const msg = JSON.parse(ev.data);
           if (msg.type === 'sync_res') handleSyncRes(msg);
           else if (msg.type === 'welcome') { myClientId = msg.id || 0; }
+          else if (msg.type === 'net') {
+            if (engine === 'native' && typeof msg.bps === 'number') {
+              nativeLiveBps = msg.bps;
+              if (msg.bps > 0) {
+                rxRateText = formatBps(msg.bps);
+                updateFormatLabel();
+              }
+            }
+          }
           else if (msg.type === 'config') {
             sampleRate = msg.sampleRate || 48000;
             currentDevice = msg.device || 'Default Audio';
             roomSourceChannels = msg.channels || 2;
             devName.textContent = currentDevice + (roomSourceChannels >= 4 ? ' (4ch)' : '');
             updateFormatLabel();
-            if (running) { setStatus('live', 'Live'); updateMediaSession(true); }
+            if (running) { setStatus('live', engine === 'webrtc' ? 'Live · UDP' : (engine === 'native' ? 'Live · Native' : 'Live')); updateMediaSession(true); }
             nextTime = 0;
           } else if (msg.type === 'room') {
             roomMode = msg.mode || 'stereo';
@@ -3015,9 +3314,27 @@ PLAYER_HTML = r"""<!DOCTYPE html>
           }
         } catch (_) {}
       } else if (ev.data instanceof ArrayBuffer) {
+        if (ev.data.byteLength >= 33 && new DataView(ev.data, 0, 1).getUint8(0) === 0x31) {
+          const bins = new Uint8Array(ev.data, 1, 32);
+          let pk = 0;
+          for (let i = 0; i < 32; i++) { remoteSpec[i] = bins[i]; if (bins[i] > pk) pk = bins[i]; }
+          remoteSpecPeak = pk;
+          remoteSpecAt = nowPerf();
+          return;
+        }
         playAudioFrame(ev.data);
       } else if (typeof Blob !== 'undefined' && ev.data instanceof Blob) {
-        ev.data.arrayBuffer().then(playAudioFrame).catch(() => {});
+        ev.data.arrayBuffer().then(buf => {
+          if (buf.byteLength >= 33 && new DataView(buf, 0, 1).getUint8(0) === 0x31) {
+            const bins = new Uint8Array(buf, 1, 32);
+            let pk = 0;
+            for (let i = 0; i < 32; i++) { remoteSpec[i] = bins[i]; if (bins[i] > pk) pk = bins[i]; }
+            remoteSpecPeak = pk;
+            remoteSpecAt = nowPerf();
+            return;
+          }
+          playAudioFrame(buf);
+        }).catch(() => {});
       }
     };
 
@@ -3032,19 +3349,71 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function start() {
     running = true; playBtn.classList.add('active');
-    rxBytesWin = 0; rxWinStart = nowPerf(); rxRateText = ''; lastLiveBufTxt = '';
+    rxBytesWin = 0; rxWinStart = nowPerf(); rxRateText = ''; lastLiveBufTxt = ''; nativeLiveBps = 0;
+    rtcPrevBytes = 0; rtcPrevStatsTs = 0; rtcPrevJbDelay = 0; rtcPrevJbCount = 0;
     if (engine === 'webrtc' && SERVER_HAS_WEBRTC) {
       startWebRtcStream();
     } else if (engine === 'native' && SERVER_HAS_FFMPEG) {
       startNativeStream(false);
     } else {
       if (engine !== 'sync') engine = 'sync';
-      setupAudio();
+      setupAudio(true);
     }
     updateMediaSession(true); requestWakeLock(); connectWs();
     clearInterval(statsTimer);
     statsTimer = setInterval(() => {
-      if (!running || engine !== 'sync' || !audioCtx) {
+      if (!running) {
+        if (lastLiveBufTxt !== '') { lastLiveBufTxt = ''; liveBufEl.textContent = ''; }
+        return;
+      }
+      if (engine === 'webrtc' && rtcPc && typeof rtcPc.getStats === 'function') {
+        rtcPc.getStats().then(stats => {
+          if (!running || engine !== 'webrtc' || !rtcPc) return;
+          stats.forEach(r => {
+            if (r.type === 'inbound-rtp' && (r.kind === 'audio' || r.mediaType === 'audio')) {
+              const nowMs = nowPerf();
+              const bytes = Number(r.bytesReceived || 0);
+              if (rtcPrevStatsTs > 0 && bytes >= rtcPrevBytes) {
+                const dt = (nowMs - rtcPrevStatsTs) / 1000;
+                if (dt >= 0.8) {
+                  const bps = ((bytes - rtcPrevBytes) * 8) / dt;
+                  if (bps > 0) { rxRateText = formatBps(bps); updateFormatLabel(); }
+                  rtcPrevBytes = bytes; rtcPrevStatsTs = nowMs;
+                }
+              } else {
+                rtcPrevBytes = bytes; rtcPrevStatsTs = nowMs;
+              }
+              let jbMs = -1;
+              if (typeof r.jitterBufferDelay === 'number' && typeof r.jitterBufferEmittedCount === 'number') {
+                const dDelay = r.jitterBufferDelay - rtcPrevJbDelay;
+                const dCnt = r.jitterBufferEmittedCount - rtcPrevJbCount;
+                if (dCnt > 0 && dDelay >= 0) jbMs = Math.round((dDelay / dCnt) * 1000);
+                rtcPrevJbDelay = r.jitterBufferDelay;
+                rtcPrevJbCount = r.jitterBufferEmittedCount;
+              }
+              if (jbMs < 0 && typeof r.jitter === 'number') jbMs = Math.round(r.jitter * 1000);
+              if (jbMs >= 0) {
+                const txt = 'Live: ' + jbMs + ' ms';
+                if (txt !== lastLiveBufTxt) { lastLiveBufTxt = txt; liveBufEl.textContent = txt; }
+              }
+            }
+          });
+        }).catch(() => {});
+        return;
+      }
+      if (engine === 'native') {
+        try {
+          if (nativeOut.buffered && nativeOut.buffered.length > 0 && isFinite(nativeOut.currentTime)) {
+            const aheadMs = Math.max(0, Math.round((nativeOut.buffered.end(nativeOut.buffered.length - 1) - nativeOut.currentTime) * 1000));
+            if (isFinite(aheadMs) && aheadMs < 15000) {
+              const txt = 'Live: ' + aheadMs + ' ms';
+              if (txt !== lastLiveBufTxt) { lastLiveBufTxt = txt; liveBufEl.textContent = txt; }
+            }
+          }
+        } catch (_) {}
+        return;
+      }
+      if (!audioCtx) {
         if (lastLiveBufTxt !== '') { lastLiveBufTxt = ''; liveBufEl.textContent = ''; }
         return;
       }
@@ -3053,20 +3422,21 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       if (txt !== lastLiveBufTxt) { lastLiveBufTxt = txt; liveBufEl.textContent = txt; }
       const nowMs = nowPerf(), dt = (nowMs - rxWinStart) / 1000;
       if (dt >= 1.0) {
-        const bps = (rxBytesWin * 8) / dt;
-        rxRateText = bps >= 1000000 ? (bps / 1000000).toFixed(2) + ' Mbps' : Math.round(bps / 1000) + ' kbps';
+        rxRateText = formatBps((rxBytesWin * 8) / dt);
         rxBytesWin = 0; rxWinStart = nowMs; updateFormatLabel();
       }
     }, 500);
     cancelAnimationFrame(rafId);
-    if (engine === 'sync' && !document.hidden && activeView === 'home') rafId = requestAnimationFrame(drawDial);
+    if (!document.hidden && activeView === 'home') rafId = requestAnimationFrame(drawDial);
     else drawDial();
   }
 
   function stop() {
     running = false; playBtn.classList.remove('active');
     clearTimeout(reconnectTimer); clearInterval(statsTimer); clearInterval(syncTimer);
-    lastLiveBufTxt = ''; liveBufEl.textContent = ''; rxRateText = ''; updateFormatLabel();
+    lastLiveBufTxt = ''; liveBufEl.textContent = ''; rxRateText = ''; nativeLiveBps = 0;
+    remoteSpec.fill(0); remoteSpecAt = 0; remoteSpecPeak = 0;
+    updateFormatLabel();
     stopWebRtcStream();
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
@@ -3077,15 +3447,25 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     setStatus('', 'Berhenti');
   }
 
-  keepAlive.addEventListener('pause', () => { if (running && engine === 'sync' && !switchingEngine) stop(); });
+  keepAlive.addEventListener('pause', () => {
+    if (running && (engine === 'sync' || (engine === 'webrtc' && rtcAudioViaWebAudio)) && !switchingEngine) stop();
+  });
   playBtn.addEventListener('click', () => running ? stop() : start());
   muteBtn.addEventListener('click', toggleMute);
+  if (modePopBtn) modePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('mode'); });
+  if (enginePopBtn) enginePopBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopMenu('engine'); });
+  if (modePopMenu) modePopMenu.addEventListener('click', (e) => e.stopPropagation());
+  if (enginePopMenu) enginePopMenu.addEventListener('click', (e) => e.stopPropagation());
+  document.querySelectorAll('.pop-opt[data-mode]').forEach(b => b.addEventListener('click', () => requestModeChange(b.dataset.mode)));
+  document.querySelectorAll('.pop-opt[data-engine]').forEach(b => b.addEventListener('click', () => { applyEngine(b.dataset.engine); closePopMenus(); }));
+  document.addEventListener('click', () => closePopMenus());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopMenus(); });
   ['input', 'change'].forEach(evt => delaySlider.addEventListener(evt, () => applyDelay(delaySlider.value)));
 
   document.getElementById('eqReset').addEventListener('click', () => applyEqPreset('Flat', [0,0,0,0,0,0,0,0]));
   document.getElementById('eqResetPage').addEventListener('click', () => applyEqPreset('Flat', [0,0,0,0,0,0,0,0]));
   openEqBtn.addEventListener('click', () => navTo('eq'));
-  openSurrBtn.addEventListener('click', () => navTo('surround'));
+  openSurrBtn.addEventListener('click', () => { closePopMenus(); navTo('surround'); });
   document.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => navTo(b.dataset.nav)));
 
   savePresetBtn.addEventListener('click', () => {
@@ -3129,11 +3509,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       return;
     }
     if (running) {
-      if (engine === 'sync') {
+      if (engine === 'sync' || (engine === 'webrtc' && rtcAudioViaWebAudio) || (engine === 'native' && !!nativeSourceNode)) {
         if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) { audioCtx.resume().catch(() => {}); nextTime = 0; }
-        try { keepAlive.play().catch(() => {}); } catch (_) {}
-        if (activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
+        if (engine === 'sync' || (engine === 'webrtc' && rtcAudioViaWebAudio)) {
+          try { keepAlive.play().catch(() => {}); } catch (_) {}
+        }
       }
+      if (activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
       sendSyncPing(); requestWakeLock();
     }
     if (activeView === 'surround') startRoomLoop();
@@ -3156,12 +3538,11 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   let resizeTimer = null;
   function onViewportChange() {
+    if (qGlassCtrl) qGlassCtrl.sync(true);
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       drawWoodRings();
-      if (eGlassCtrl) eGlassCtrl.sync(true);
       if (qGlassCtrl) qGlassCtrl.sync(true);
-      if (mGlassCtrl) mGlassCtrl.sync(true);
       renderVolumeUI();
     }, 90);
   }
@@ -3171,9 +3552,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   loadCustomPresets();
   buildEqUI();
   renderPresetButtons();
-  eGlassCtrl = bindGlassSegment(document.getElementById('eSeg'), ENGINE_OPTS, () => engine, applyEngine);
   qGlassCtrl = bindGlassSegment(document.getElementById('qSeg'), QUALITY_OPTS, () => quality, applyQuality);
-  mGlassCtrl = bindGlassSegment(document.getElementById('mSeg'), MODE_OPTS, () => roomMode, requestModeChange);
 
   try {
     const st = localStorage.getItem('resonix_theme'); if (st) applyTheme(st);
@@ -3894,6 +4273,7 @@ class HlsAlacProducer:
             cmd = [
                 FFMPEG_EXE, "-hide_banner", "-loglevel", "error", "-fflags", "+nobuffer",
                 "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "pipe:0",
+                "-af", "highpass=f=68,volume=1.55,alimiter=limit=0.96:attack=3:release=80",
                 "-c:a", "alac", "-sample_fmt", "s32p",
                 "-f", "hls", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
                 "-hls_time", "0.5", "-hls_list_size", "5",
@@ -4148,6 +4528,56 @@ def encode_spatial_mono_pair(mono_samples, quality: str, seq: int, srv_ms: float
     return encode_spatial_mono(mono_samples, quality, seq, srv_ms)
 
 
+_SPEC_WIN = _np.hanning(256).astype(_np.float32) / 128.0 if _np is not None else None
+_SPEC_EDGES = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 21, 24,
+    27, 31, 35, 40, 45, 51, 57, 64, 72, 81, 90, 100, 110, 118, 124, 128, 129,
+]
+
+
+def _compute_spectrum_32(raw_stereo_f32: bytes) -> bytes:
+    """Compute lightweight 32-bin perceptual FFT frame (tag 0x31 + 32 uint8 bytes = 33 bytes)."""
+    import math
+    if _np is not None and _SPEC_WIN is not None:
+        arr = _np.frombuffer(raw_stereo_f32, dtype="<f4")
+        frames = (arr.size // 2) * 2
+        if frames < 2:
+            return b"\x31" + (b"\x00" * 32)
+        st = arr[:frames].reshape(-1, 2)
+        mono = 0.5 * (st[:, 0] + st[:, 1])
+        if mono.size >= 256:
+            seg = mono[-256:]
+        else:
+            seg = _np.zeros(256, dtype=_np.float32)
+            seg[-mono.size:] = mono
+        mag = _np.abs(_np.fft.rfft(seg * _SPEC_WIN))
+        out = bytearray(33)
+        out[0] = 0x31
+        for i in range(32):
+            a = _SPEC_EDGES[i]
+            b = max(a + 1, _SPEC_EDGES[i + 1])
+            pk = float(_np.max(mag[a:b]))
+            db = 20.0 * math.log10(pk + 1e-6)
+            val = int(((db + 64.0) / 60.0) * 255.0)
+            out[i + 1] = 0 if val < 0 else (255 if val > 255 else val)
+        return bytes(out)
+    # Pure-Python RMS fallback if numpy unavailable
+    n_f = len(raw_stereo_f32) // 8
+    if n_f <= 0:
+        return b"\x31" + (b"\x00" * 32)
+    step = max(1, n_f // 32)
+    out = bytearray(33)
+    out[0] = 0x31
+    for i in range(32):
+        off = min(n_f - 1, i * step) * 8
+        lv, rv = struct.unpack_from("<ff", raw_stereo_f32, off)
+        m = abs(0.5 * (lv + rv))
+        db = 20.0 * math.log10(m + 1e-6)
+        val = int(((db + 64.0) / 60.0) * 255.0)
+        out[i + 1] = 0 if val < 0 else (255 if val > 255 else val)
+    return bytes(out)
+
+
 def parse_device_label(user_agent: str, idx: int) -> str:
     ua = user_agent or ""
     if re.search(r"iPhone", ua, re.I):
@@ -4354,6 +4784,7 @@ class ClientState:
         self.max_frames: int = 20
         self.rtt_ms: float = 0.0
         self.drift_ms: float = 0.0
+        self.remote_ip: str = ""
         self.q: queue.Queue[Optional[bytes]] = queue.Queue(maxsize=64)
         self.qlock = threading.Lock()
         self.direct_send = None
@@ -4444,6 +4875,9 @@ class AudioBroadcaster:
         self._pts_ms = 0.0
         self._ws_coalesce = bytearray()
         self._ws_coalesce_n = 0
+        self._last_spec_ts: float = 0.0
+        self._http_tx_lock = threading.Lock()
+        self._http_tx_hist: Dict[str, List[Tuple[float, int]]] = {}
         self.surround_dsp = SurroundProcessor(48000)
         self.hls_alac: Optional[HlsAlacProducer] = HlsAlacProducer(self) if FFMPEG_EXE else None
         self.webrtc: Optional[WebRtcHub] = WebRtcHub(self) if WEBRTC_READY else None
@@ -4465,6 +4899,37 @@ class AudioBroadcaster:
     def has_pcm_subs(self) -> bool:
         with self.lock:
             return bool(self.pcm_subs)
+
+    def record_http_tx(self, client_ip: str, nbytes: int) -> None:
+        if nbytes <= 0:
+            return
+        ip = client_ip or ""
+        now = time.monotonic()
+        cutoff = now - 3.0
+        with self._http_tx_lock:
+            hist = self._http_tx_hist.get(ip)
+            if hist is None:
+                hist = []
+                self._http_tx_hist[ip] = hist
+            hist.append((now, int(nbytes)))
+            if len(hist) > 120 or (hist and hist[0][0] < cutoff):
+                i = 0
+                while i < len(hist) and hist[i][0] < cutoff:
+                    i += 1
+                if i > 0:
+                    del hist[:i]
+
+    def get_http_bps(self, client_ip: str, window_s: float = 1.6) -> int:
+        now = time.monotonic()
+        cutoff = now - window_s
+        with self._http_tx_lock:
+            hist = self._http_tx_hist.get(client_ip or "")
+            total = sum(nb for ts, nb in hist if ts >= cutoff) if hist else 0
+            if total == 0:
+                active_ips = [k for k, h in self._http_tx_hist.items() if any(ts >= cutoff for ts, _ in h)]
+                if len(active_ips) == 1:
+                    total = sum(nb for ts, nb in self._http_tx_hist[active_ips[0]] if ts >= cutoff)
+        return int((total * 8.0) / window_s) if total > 0 else 0
 
     def register_ffmpeg(self, proc: subprocess.Popen) -> None:
         with self.lock:
@@ -4642,6 +5107,8 @@ class AudioBroadcaster:
             return
 
         ws_audio_targets = [cs for cs in targets if cs.ws_audio]
+        non_ws_targets = [cs for cs in targets if not cs.ws_audio]
+        raw_st_pcm: Optional[bytes] = None
         # 1. Immediate 20ms raw stereo float32 fan-out to live HTTP Native streams (FLAC/ALAC/AAC/WAV)
         if pcm_subs:
             raw_st_pcm = self._to_stereo_f32(raw_f32, in_channels, mode)
@@ -4655,6 +5122,18 @@ class AudioBroadcaster:
                     pq.put_nowait(raw_st_pcm)
                 except Exception:
                     pass
+
+        # 1b. Lightweight 33-byte 32-bin FFT telemetry (~20 fps) for WebRTC/Native live radial spectrum
+        if non_ws_targets:
+            now_spec = time.monotonic()
+            if now_spec - self._last_spec_ts >= 0.048:
+                self._last_spec_ts = now_spec
+                if raw_st_pcm is None:
+                    raw_st_pcm = self._to_stereo_f32(raw_f32, in_channels, mode)
+                spec_frm = ws_frame(0x2, _compute_spectrum_32(raw_st_pcm))
+                for cs in non_ws_targets:
+                    if cs.direct_send:
+                        cs.direct_send(spec_frm)
 
         if not ws_audio_targets:
             self._ws_coalesce.clear()
@@ -4855,7 +5334,14 @@ class AudioBroadcaster:
                 time.sleep(1.0)
 
 
-def serve_live_http_stream(conn: socket.socket, hub: AudioBroadcaster, method: str, kind: str) -> None:
+def serve_live_http_stream(
+    conn: socket.socket,
+    hub: AudioBroadcaster,
+    method: str,
+    kind: str,
+    client_ip: str = "",
+    boost: bool = False,
+) -> None:
     mime_map = {
         "flac24": "audio/flac",
         "flac16": "audio/flac",
@@ -4905,6 +5391,7 @@ def serve_live_http_stream(conn: socket.socket, hub: AudioBroadcaster, method: s
                 else:
                     out = raw
                 conn.sendall(out)
+                hub.record_http_tx(client_ip, len(out))
         except OSError:
             pass
         finally:
@@ -4918,11 +5405,16 @@ def serve_live_http_stream(conn: socket.socket, hub: AudioBroadcaster, method: s
         "aac192": ["-c:a", "aac", "-b:a", "192k", "-f", "adts", "pipe:1"],
     }
     sr = int(hub.sample_rate or 48000)
+    af_args = (
+        ["-af", "highpass=f=68,volume=1.55,alimiter=limit=0.96:attack=3:release=80"]
+        if (boost and kind in ("aac320", "aac192"))
+        else []
+    )
     cmd = [
         str(FFMPEG_EXE), "-hide_banner", "-loglevel", "error",
         "-fflags", "+nobuffer+flush_packets", "-flush_packets", "1",
         "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "pipe:0",
-    ] + enc_map[kind]
+    ] + af_args + enc_map[kind]
     ff = subprocess.Popen(
         cmd,
         stdin=subprocess.PIPE,
@@ -4964,6 +5456,7 @@ def serve_live_http_stream(conn: socket.socket, hub: AudioBroadcaster, method: s
             if not chunk:
                 break
             conn.sendall(chunk)
+            hub.record_http_tx(client_ip, len(chunk))
     except OSError:
         pass
     finally:
@@ -5002,7 +5495,11 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
         if len(req_parts) < 2:
             return
         method = req_parts[0].upper()
-        path = req_parts[1].split("?", 1)[0]
+        path, _, qs = req_parts[1].partition("?")
+        try:
+            peer_ip = conn.getpeername()[0]
+        except OSError:
+            peer_ip = ""
 
         headers: Dict[str, str] = {}
         for line in lines[1:]:
@@ -5077,7 +5574,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             "/stream64.wav": "wav64",
         }
         if path in stream_routes:
-            serve_live_http_stream(conn, hub, method, stream_routes[path])
+            serve_live_http_stream(conn, hub, method, stream_routes[path], client_ip=peer_ip, boost=("boost=1" in qs))
             return
 
         if path.startswith("/hls/alac/"):
@@ -5126,6 +5623,8 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                         f"Content-Length: {len(slice_data)}\r\nConnection: close\r\n\r\n"
                     ).encode("ascii") + (b"" if method == "HEAD" else slice_data)
                 )
+                if method != "HEAD" and fname.endswith((".m4s", ".mp4")):
+                    hub.record_http_tx(peer_ip, len(slice_data))
                 return
             conn.sendall(
                 (
@@ -5134,6 +5633,8 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                     f"Content-Length: {total}\r\nConnection: close\r\n\r\n"
                 ).encode("ascii") + (b"" if method == "HEAD" else data)
             )
+            if method != "HEAD" and fname.endswith((".m4s", ".mp4")):
+                hub.record_http_tx(peer_ip, total)
             return
 
         if path == "/logo.png" and os.path.isfile(LOGO_PNG_PATH):
@@ -5200,6 +5701,7 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                         return False
 
             cs = hub.add_client(headers.get("user-agent", ""))
+            cs.remote_ip = peer_ip
             cs.direct_send = safe_send
 
             safe_send(ws_frame(0x1, json.dumps({"type": "welcome", "id": cs.id, "name": cs.name}).encode("utf-8")))
@@ -5208,20 +5710,34 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
 
             def writer() -> None:
                 last_tx = time.monotonic()
+                last_net_tx = time.monotonic()
                 while not closed.is_set() and not hub.stop_event.is_set():
                     try:
                         item = cs.q.get(timeout=0.5)
                     except queue.Empty:
-                        if time.monotonic() - last_tx >= 18.0:
+                        now_m = time.monotonic()
+                        if cs.engine == "native" and now_m - last_net_tx >= 1.0:
+                            last_net_tx = now_m
+                            bps = hub.get_http_bps(cs.remote_ip)
+                            if not safe_send(ws_frame(0x1, json.dumps({"type": "net", "bps": bps}).encode("utf-8"))):
+                                break
+                            last_tx = now_m
+                        elif now_m - last_tx >= 18.0:
                             if not safe_send(ws_frame(0x9, b"rx")):
                                 break
-                            last_tx = time.monotonic()
+                            last_tx = now_m
                         continue
                     if item is None:
                         break
                     if not safe_send(item):
                         break
-                    last_tx = time.monotonic()
+                    now_m = time.monotonic()
+                    last_tx = now_m
+                    if cs.engine == "native" and now_m - last_net_tx >= 1.0:
+                        last_net_tx = now_m
+                        bps = hub.get_http_bps(cs.remote_ip)
+                        if not safe_send(ws_frame(0x1, json.dumps({"type": "net", "bps": bps}).encode("utf-8"))):
+                            break
                 closed.set()
 
             threading.Thread(target=writer, daemon=True).start()
