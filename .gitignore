@@ -8,3 +8,5 @@ bin/
 Resonix.exe
 scripts/__pycache__/
 docs/
+engine/target/
+launcher/*.res

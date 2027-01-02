@@ -412,7 +412,7 @@ class ResonixGUI:
         sb_bar.pack_propagate(False)
         tk.Frame(right_wrap, bg=BORDER, height=1).pack(side="bottom", fill="x")
         tk.Label(sb_bar, textvariable=self._status_line_var, font=self.f_small, fg=SILVER, bg=SIDEBAR_BG, padx=18).pack(side="left", fill="y")
-        tk.Label(sb_bar, text="Zero Auto-Startup · Walnut Edition", font=self.f_small, fg="#776d62", bg=SIDEBAR_BG, padx=18).pack(side="right", fill="y")
+        tk.Label(sb_bar, text="Rust + C++20 · Zero Auto-Startup · Walnut Edition", font=self.f_small, fg="#776d62", bg=SIDEBAR_BG, padx=18).pack(side="right", fill="y")
 
         self.canvas = tk.Canvas(right_wrap, bg=BG, highlightthickness=0, bd=0)
         self.vbar = tk.Scrollbar(right_wrap, orient="vertical", command=self.canvas.yview)
@@ -1358,7 +1358,8 @@ class ResonixGUI:
                 engs.append("Stream")
             if wst.get("webrtc"):
                 engs.append("WebRTC")
-            self.tele_eng.configure(text=" · ".join(engs))
+            backend_tag = " · Rust+C++20" if wst.get("engine") == "rust+cpp20" else ""
+            self.tele_eng.configure(text=" · ".join(engs) + backend_tag)
             if url != self._last_web_qr_url:
                 try:
                     ph = make_qr_photo(url, size_px=220, quiet=2)

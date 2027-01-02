@@ -1,8 +1,8 @@
 [Setup]
 AppId={{9B4E7C1F-4A28-4D7E-A18F-6D92C51A30F1}
 AppName=Resonix
-AppVersion=6.0.0
-AppVerName=Resonix v6.0
+AppVersion=7.0.0
+AppVerName=Resonix v7.0 (Rust + C++20)
 AppPublisher=Codingin02
 DefaultDirName={autopf}\Resonix
 DefaultGroupName=Resonix
@@ -28,7 +28,7 @@ Name: "compact"; Description: "Inti Saja (Transmitter & Receiver)"
 Name: "custom"; Description: "Kustom"; Flags: iscustom
 
 [Components]
-Name: "core"; Description: "Resonix Desktop App & Mesin Audio WASAPI"; Types: full compact custom; Flags: fixed
+Name: "core"; Description: "Resonix Desktop App & Mesin Rust + C++20 Zero-GC"; Types: full compact custom; Flags: fixed
 Name: "deps"; Description: "Komponen Pendukung (diunduh via winget bila belum ada)"; Types: full compact custom
 Name: "deps\ffmpeg"; Description: "FFmpeg (Stream FLAC 24-bit / ALAC / WebRTC)"; Types: full compact
 Name: "deps\mediamtx"; Description: "MediaMTX (Engine WebRTC UDP Latensi Rendah)"; Types: full compact
@@ -42,8 +42,9 @@ Name: "desktopicon"; Description: "Buat ikon shortcut di Desktop"; GroupDescript
 [Files]
 Source: "..\Resonix.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\bin\wasapi_capture.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "..\bin\resonix_engine.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "..\web\player.html"; DestDir: "{app}\web"; Flags: ignoreversion
 Source: "..\scripts\*.py"; DestDir: "{app}\scripts"; Flags: ignoreversion
-Source: "..\scripts\*.cs"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "..\scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "..\assets\resonix_nb_max.ico"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\assets\resonix.ico"; DestDir: "{app}\assets"; Flags: ignoreversion

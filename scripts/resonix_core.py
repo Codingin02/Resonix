@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -20,19 +21,21 @@ if SCRIPT_DIR not in sys.path:
 
 import cast_server  # noqa: E402
 
-APP_VERSION = "6.0"
+APP_VERSION = "7.0"
 APP_ROOT = os.path.dirname(SCRIPT_DIR)
 ASSETS_DIR = os.path.join(APP_ROOT, "assets")
 STATE_DIR = os.path.join(os.environ.get("LOCALAPPDATA", APP_ROOT), "Resonix")
 LAST_IP_FILE = os.path.join(STATE_DIR, "last_ip.txt")
 SETUP_STATE_FILE = os.path.join(STATE_DIR, "setup_v6.json")
 
-CAPTURE_CS = os.path.join(SCRIPT_DIR, "wasapi_capture.cs")
+CAPTURE_CPP = os.path.join(APP_ROOT, "native", "wasapi_capture.cpp")
 BUNDLED_CAPTURE_BIN = os.path.join(APP_ROOT, "bin", "wasapi_capture.exe")
+BUNDLED_ENGINE_BIN = os.path.join(APP_ROOT, "bin", "resonix_engine.exe")
 LOCAL_CAPTURE_BIN = os.path.join(STATE_DIR, "bin", "wasapi_capture.exe")
 CLEANUP_PS1 = os.path.join(SCRIPT_DIR, "cleanup.ps1")
 
-CSC_PATH = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+GPP_PATH = shutil.which("g++") or r"D:\Programs\WinLibs\mingw64\bin\g++.exe"
+WINDRES_PATH = shutil.which("windres") or r"D:\Programs\WinLibs\mingw64\bin\windres.exe"
 VM_DIR = r"C:\Program Files (x86)\VB\Voicemeeter"
 VM_DLL = os.path.join(VM_DIR, "VoicemeeterRemote64.dll")
 BT_APP_ID = r"55746MarkSmirnov.BluetoothAudioReveicer_xwrbx6997tsfc!App"
@@ -134,21 +137,15 @@ def is_bt_receiver_installed() -> bool:
 
 def resolve_capture_exe() -> Optional[str]:
     if os.path.isfile(BUNDLED_CAPTURE_BIN):
-        if not os.path.isfile(CAPTURE_CS):
-            return BUNDLED_CAPTURE_BIN
-        try:
-            if os.path.getmtime(BUNDLED_CAPTURE_BIN) >= os.path.getmtime(CAPTURE_CS):
-                return BUNDLED_CAPTURE_BIN
-        except OSError:
-            return BUNDLED_CAPTURE_BIN
+        return BUNDLED_CAPTURE_BIN
     if os.path.isfile(LOCAL_CAPTURE_BIN):
-        if not os.path.isfile(CAPTURE_CS):
-            return LOCAL_CAPTURE_BIN
-        try:
-            if os.path.getmtime(LOCAL_CAPTURE_BIN) >= os.path.getmtime(CAPTURE_CS):
-                return LOCAL_CAPTURE_BIN
-        except OSError:
-            return LOCAL_CAPTURE_BIN
+        return LOCAL_CAPTURE_BIN
+    return None
+
+
+def resolve_engine_exe() -> Optional[str]:
+    if os.path.isfile(BUNDLED_ENGINE_BIN):
+        return BUNDLED_ENGINE_BIN
     return None
 
 
@@ -156,22 +153,26 @@ def ensure_capture_exe(log_cb: Optional[Callable[[str], None]] = None) -> Tuple[
     existing = resolve_capture_exe()
     if existing:
         return True, existing
-    if not os.path.isfile(CAPTURE_CS):
-        return False, f"File sumber {CAPTURE_CS} tidak ditemukan."
-    if not os.path.isfile(CSC_PATH):
-        return False, "Compiler C# bawaan Windows (.NET 4.0 csc.exe) tidak ditemukan."
+    if not os.path.isfile(CAPTURE_CPP):
+        return False, f"File sumber {CAPTURE_CPP} tidak ditemukan."
+    if not os.path.isfile(GPP_PATH):
+        return False, "Compiler C++20 (g++.exe) tidak ditemukan."
     os.makedirs(os.path.dirname(LOCAL_CAPTURE_BIN), exist_ok=True)
     if log_cb:
-        log_cb("Mengompilasi wasapi_capture.exe ...")
+        log_cb("Mengompilasi wasapi_capture.exe (C++20 MMCSS)...")
     r = subprocess.run(
-        [CSC_PATH, "/nologo", "/target:exe", "/optimize+", "/unsafe", f"/out:{LOCAL_CAPTURE_BIN}", CAPTURE_CS],
+        [
+            GPP_PATH, "-O3", "-std=c++20", "-static", "-static-libgcc", "-static-libstdc++",
+            CAPTURE_CPP, "-o", LOCAL_CAPTURE_BIN,
+            "-lole32", "-luuid", "-lavrt", "-lwinmm", "-lksuser",
+        ],
         capture_output=True, text=True, creationflags=_no_window_flag(),
     )
     if r.returncode != 0 or not os.path.isfile(LOCAL_CAPTURE_BIN):
-        msg = (r.stdout or r.stderr or "unknown error").strip()
+        msg = (r.stderr or r.stdout or "unknown error").strip()
         if log_cb:
-            log_cb(f"Gagal compile wasapi_capture.exe: {msg}")
-        return False, f"Gagal compile wasapi_capture.cs: {msg}"
+            log_cb(f"Gagal compile wasapi_capture.cpp: {msg}")
+        return False, f"Gagal compile wasapi_capture.cpp: {msg}"
     if log_cb:
         log_cb(f"Berhasil menyiapkan {LOCAL_CAPTURE_BIN}")
     return True, LOCAL_CAPTURE_BIN
@@ -180,6 +181,7 @@ def ensure_capture_exe(log_cb: Optional[Callable[[str], None]] = None) -> Tuple[
 def check_prerequisites() -> List[Dict[str, object]]:
     cast_server.refresh_external_tools()
     cap_path = resolve_capture_exe()
+    eng_path = resolve_engine_exe()
     ff_path = cast_server.FFMPEG_EXE
     mtx_path = cast_server.MEDIAMTX_EXE
     scrcpy_path = find_winget_tool("scrcpy.exe")
@@ -191,14 +193,25 @@ def check_prerequisites() -> List[Dict[str, object]]:
     return [
         {
             "id": "wasapi_capture",
-            "name": "Mesin Audio (WASAPI)",
+            "name": "Mesin Capture Audio (C++20 WASAPI)",
             "category": "Inti",
             "required": True,
             "needs_uac": False,
             "installed": bool(cap_path),
             "path_or_note": cap_path or "Belum dikompilasi",
             "winget_id": "",
-            "desc": "Menangkap audio sistem / per-aplikasi Windows 11 secara real-time.",
+            "desc": "Loopback sistem & per-aplikasi Windows 11 prioritas Pro Audio MMCSS (zero GC).",
+        },
+        {
+            "id": "resonix_engine",
+            "name": "Mesin Server & DSP (Rust Zero-GC)",
+            "category": "Inti",
+            "required": True,
+            "needs_uac": False,
+            "installed": bool(eng_path),
+            "path_or_note": eng_path or "Belum dibuild (jalankan scripts\\build_release.ps1)",
+            "winget_id": "",
+            "desc": "HTTP/WS server, DSP Surround 3D, FFT, VBAN UDP, HLS ALAC & WebRTC relay.",
         },
         {
             "id": "ffmpeg",
@@ -516,14 +529,157 @@ def configure_voicemeeter_vban(target_ip: str, stream_name: str = "Resonix", por
         return False
 
 
+class NativeEngineService:
+    """Process wrapper around native Rust zero-GC bin/resonix_engine.exe."""
+
+    def __init__(self, engine_exe: str, capture_exe: str, preferred_port: int = 8765) -> None:
+        self.engine_exe = engine_exe
+        self.capture_exe = capture_exe
+        self.preferred_port = preferred_port
+        self.proc: Optional[subprocess.Popen] = None
+        self.port: int = 0
+        self.url: str = ""
+        self.ips: List[Tuple[str, str]] = []
+        self._last_stats: Dict[str, object] = {}
+
+    def is_running(self) -> bool:
+        return bool(self.proc and self.proc.poll() is None)
+
+    def start(self) -> Dict[str, object]:
+        if self.is_running():
+            return self.stats()
+        cmd = [
+            self.engine_exe,
+            "--capture", self.capture_exe,
+            "--assets", ASSETS_DIR,
+            "--port", str(self.preferred_port),
+            "--no-qr",
+        ]
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            creationflags=_no_window_flag(),
+        )
+        self.proc = proc
+        line = ""
+        if proc.stdout:
+            try:
+                line = proc.stdout.readline().strip()
+            except Exception:
+                line = ""
+        if not line.startswith("LISTENING "):
+            self.stop()
+            raise RuntimeError(f"Rust engine gagal mulai: {line or 'no output'}")
+        m = re.search(r"http://([^:\s]+):(\d+)", line)
+        if not m:
+            self.stop()
+            raise RuntimeError(f"Output LISTENING tidak valid: {line}")
+        self.url = f"http://{m.group(1)}:{m.group(2)}"
+        self.port = int(m.group(2))
+        st = self.stats()
+        self.ips = st.get("ips", [(m.group(1), "LAN")])  # type: ignore[assignment]
+        return st
+
+    def _http_json(self, method: str, path: str, payload: Optional[Dict[str, object]] = None, timeout: float = 1.5) -> Dict[str, object]:
+        if not self.port:
+            return {}
+        url = f"http://127.0.0.1:{self.port}{path}"
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        headers = {"Content-Type": "application/json"} if data is not None else {}
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def stats(self) -> Dict[str, object]:
+        if not self.is_running():
+            return {"running": False, "url": "", "ips": [], "port": 0, "device": "-", "sampleRate": 48000, "channels": 2, "mode": "stereo", "listeners": 0, "ffmpeg": bool(cast_server.FFMPEG_EXE), "webrtc": bool(cast_server.WEBRTC_READY), "vban": {"active": False}, "engine": "rust+cpp20"}
+        try:
+            h = self._http_json("GET", "/health", timeout=0.8)
+            raw_ips = h.get("ips") or []
+            ips = [(str(pair[0]), str(pair[1])) for pair in raw_ips if isinstance(pair, list) and len(pair) >= 2]
+            st = {
+                "running": True,
+                "url": str(h.get("url", self.url)),
+                "ips": ips or self.ips,
+                "port": int(h.get("port", self.port)),
+                "device": str(h.get("device", "-")),
+                "sampleRate": int(h.get("sampleRate", 48000)),
+                "channels": int(h.get("channels", 2)),
+                "mode": str(h.get("mode", "stereo")),
+                "listeners": int(h.get("listeners", 0)),
+                "ffmpeg": bool(h.get("ffmpeg", False)),
+                "webrtc": bool(h.get("webrtc", False)),
+                "vban": dict(h.get("vban", {"active": False})) if isinstance(h.get("vban"), dict) else {"active": False},
+                "engine": str(h.get("engine", "rust+cpp20")),
+            }
+            self._last_stats = st
+            return st
+        except Exception:
+            if self._last_stats:
+                return dict(self._last_stats)
+            return {"running": True, "url": self.url, "ips": self.ips, "port": self.port, "device": "-", "sampleRate": 48000, "channels": 2, "mode": "stereo", "listeners": 0, "ffmpeg": bool(cast_server.FFMPEG_EXE), "webrtc": bool(cast_server.WEBRTC_READY), "vban": {"active": False}, "engine": "rust+cpp20"}
+
+    def start_vban(self, target_ip: str, port: int = 6980, stream_name: str = "Resonix", bits: int = 24) -> bool:
+        try:
+            r = self._http_json("POST", "/api/vban/start", {"target": target_ip, "port": port, "stream": stream_name, "bits": bits}, timeout=2.0)
+            return bool(r.get("ok", False))
+        except Exception:
+            return False
+
+    def stop_vban(self) -> None:
+        try:
+            self._http_json("POST", "/api/vban/stop", {}, timeout=1.5)
+        except Exception:
+            pass
+
+    def vban_status(self) -> Dict[str, object]:
+        st = self.stats()
+        vb = st.get("vban")
+        return dict(vb) if isinstance(vb, dict) else {"active": False}
+
+    def stop(self) -> None:
+        proc = self.proc
+        if proc and proc.poll() is None:
+            try:
+                self._http_json("POST", "/api/shutdown", {}, timeout=1.0)
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=2.5)
+            except Exception:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=1.5)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+        self.proc = None
+        self.port = 0
+        self.url = ""
+        self._last_stats = {}
+
+
 class ResonixController:
     """Shared backend controller for Resonix Desktop GUI and CLI."""
 
     def __init__(self, preferred_port: int = 8765) -> None:
         self.adb: Optional[str] = find_winget_tool("adb.exe")
         self.scrcpy: Optional[str] = find_winget_tool("scrcpy.exe")
-        self.capture_exe: Optional[str] = resolve_capture_exe() or LOCAL_CAPTURE_BIN
-        self.cast_svc = cast_server.CastService(self.capture_exe, preferred_port=preferred_port)
+        self.capture_exe: str = resolve_capture_exe() or LOCAL_CAPTURE_BIN
+        self.engine_exe: Optional[str] = resolve_engine_exe()
+        self.preferred_port = preferred_port
+        self.use_native = bool(self.engine_exe)
+        self.cast_svc = (
+            NativeEngineService(self.engine_exe, self.capture_exe, preferred_port=preferred_port)
+            if self.engine_exe
+            else cast_server.CastService(self.capture_exe, preferred_port=preferred_port)
+        )
         self.scrcpy_proc: Optional[subprocess.Popen] = None
         self.scrcpy_info: Dict[str, str] = {}
 
@@ -535,6 +691,12 @@ class ResonixController:
         if cap:
             self.capture_exe = cap
             self.cast_svc.capture_exe = cap
+        if not self.cast_svc.is_running():
+            eng = resolve_engine_exe()
+            if eng and not isinstance(self.cast_svc, NativeEngineService):
+                self.engine_exe = eng
+                self.use_native = True
+                self.cast_svc = NativeEngineService(eng, self.capture_exe, preferred_port=self.preferred_port)
 
     # ---- Transmitter (Laptop -> HP) ----
     def start_web_cast(self) -> Tuple[bool, str, Dict[str, object]]:
@@ -626,11 +788,17 @@ class ResonixController:
             ok, msg, _ = self.start_web_cast()
             if not ok:
                 return False, msg, {}
-        hub = self.cast_svc.hub
-        if not hub:
-            return False, "Capture audio belum siap.", {}
         b = 16 if int(bits) == 16 else 24
-        if hub.vban.start(ip, port=int(port), stream_name=stream_name, bits=b):
+        if isinstance(self.cast_svc, NativeEngineService):
+            ok_v = self.cast_svc.start_vban(ip, port=int(port), stream_name=stream_name, bits=b)
+            sr = int(self.cast_svc.stats().get("sampleRate", 48000))
+        else:
+            hub = self.cast_svc.hub
+            if not hub:
+                return False, "Capture audio belum siap.", {}
+            ok_v = hub.vban.start(ip, port=int(port), stream_name=stream_name, bits=b)
+            sr = int(hub.sample_rate)
+        if ok_v:
             vm_synced = configure_voicemeeter_vban(ip, stream_name, int(port))
             data = {
                 "active": True,
@@ -638,20 +806,27 @@ class ResonixController:
                 "port": int(port),
                 "stream": stream_name,
                 "bits": b,
-                "sampleRate": int(hub.sample_rate),
+                "sampleRate": sr,
                 "vmSynced": vm_synced,
             }
             note = " (Voicemeeter OutStream[0] ikut disinkronkan)" if vm_synced else ""
-            return True, f"VBAN aktif -> {ip}:{port} ({b}-bit, {hub.sample_rate / 1000:.1f} kHz){note}", data
+            return True, f"VBAN aktif -> {ip}:{port} ({b}-bit, {sr / 1000:.1f} kHz){note}", data
         return False, f"Gagal memulai VBAN ke {ip}:{port}.", {}
 
     def stop_vban(self) -> Tuple[bool, str, Dict[str, object]]:
+        if isinstance(self.cast_svc, NativeEngineService):
+            if self.cast_svc.is_running() and self.cast_svc.vban_status().get("active"):
+                self.cast_svc.stop_vban()
+                return True, "VBAN dihentikan.", {"active": False}
+            return True, "VBAN sudah mati.", {"active": False}
         if self.cast_svc.hub and self.cast_svc.hub.vban.active:
             self.cast_svc.hub.vban.stop()
             return True, "VBAN dihentikan.", {"active": False}
         return True, "VBAN sudah mati.", {"active": False}
 
     def vban_status(self) -> Dict[str, object]:
+        if isinstance(self.cast_svc, NativeEngineService):
+            return self.cast_svc.vban_status() if self.cast_svc.is_running() else {"active": False}
         if self.cast_svc.hub:
             return dict(self.cast_svc.hub.vban.status())
         return {"active": False}

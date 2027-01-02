@@ -43,7 +43,7 @@ class ResonixCLI:
 
     def print_menu(self) -> None:
         print()
-        print(f"  {C_BRONZE}RESONIX{C_RST} {C_DIM}v{core.APP_VERSION} · classified audio suite · interactive CLI{C_RST}")
+        print(f"  {C_BRONZE}RESONIX{C_RST} {C_DIM}v{core.APP_VERSION} · Rust + C++20 engine · interactive CLI{C_RST}")
         print()
         print(f"  {C_BRONZE}TRANSMITTER (Laptop -> HP){C_RST}")
         print(f"  {C_GREEN}[1]{C_RST} {C_WHITE}Hub Laptop -> HP  {C_DIM}Web QR/USB · VBAN UDP (6980) · SonoBus P2P · QR Download App{C_RST}")
