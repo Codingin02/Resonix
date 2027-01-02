@@ -1,24 +1,44 @@
-# Resonix
+# Resonix v6.0
 
-Personal Windows audio bridge with a scrolling interactive CLI (no screen clearing, background modules) — phone audio to laptop (Bluetooth & 5 GHz Hotspot/Wi-Fi), laptop audio to phones via QR code, and multi-headset output routing.
+Personal Windows desktop audio suite with a classic Walnut / Brushed Silver / Bronze GUI (`Resonix.exe`), real Windows Setup Wizard (`ResonixSetup.exe`, Inno Setup 6 with UAC elevation & install folder picker), synced interactive CLI (`Resonix.exe --cli`), and a mobile Web Audio player featuring 3D Surround, honest source detection, and fixed Dynamic Island / background playback.
 
-## Modes
-- **`[1]` Bluetooth** — native Windows A2DP receiver
-- **`[2]` Hotspot / Wi-Fi** — auto-detects 5 GHz hotspot (75 ms), 2.4 GHz hotspot (120 ms), or LAN Wi-Fi (250 ms); runs in background with `--audio-source=playback --audio-dup` so the phone speaker stays on (`2 mute` silences phone speaker)
-- **`[3]` Wireless Pairing** — cable-free 6-digit pairing inline
-- **`[4]` Laptop → HP (QR)** — live WASAPI float32 loopback audio streamed to one or more phones via WebSocket (`ws://`); triggers **native OS Media Controls / iOS Dynamic Island / Samsung Now Bar** via raster `/icon.png` + `MediaStreamAudioDestinationNode` / 12 s `/keepalive.wav` (Play/Pause only, no skip controls). Includes real-time `Super Ultra` ↔ `Super Stabil` buffer slider (`20–240 ms` with live depth readout), `SD` / `CD` / `HD` quality switch (`24 kHz int16` / `48 kHz int16` / `48 kHz float32`), `Mono` / `Stereo` / `Super Stereo` M/S + Haas spatial DSP, **5-band graphic EQ** (`60 / 230 / 910 / 3.6k / 12k Hz` sliders only + Reset), 360° circular spectrum around the wooden `R` button, and 4 classic finishes (`Walnut`, `Mahogany`, `Marantz`, `Graphite`). Runs in background (`qr` re-prints QR, `status` shows listeners)
-- **`[5]` Multi-Output** — TWS Bluetooth + wired headset routing via Voicemeeter Potato (A1–A5)
-- **`[6]` Sound Cleanup** — keep only the true main VAIO Output (`out6`, Voicemeeter Input) and Input (`in6`, Voicemeeter Out B1) via `IPolicyConfig::SetEndpointVisibility`; hide the extra 7+7 slots
-- **`[7]` Restore Sound** — restore all 8+8 VAIO endpoints
+## Klasifikasi Fitur
 
-## CLI Commands
-Type commands continuously in one scrolling terminal (`resonix > `):
-- `1`–`7` run any mode (`2 mute` mutes phone speaker)
-- `qr` re-print active QR code and listener count
-- `status` show active `[2]`, `[4]`, and `[5]` state
-- `stop`, `stop 2`, `stop 4`, `stop all` stop background streams
-- `menu` / `help` re-print commands without clearing history
-- `0` / `exit` stop background streams and quit
+### Transmitter (Laptop → HP)
+Semua metode kirim audio dari laptop ke HP digabung dalam satu hub **Transmitter**:
+- **Web Player (QR / USB)** — langsung buka di browser HP (Android & iOS) tanpa instal app; mendukung **PCM** (3D Surround + EQ 8-band), **Stream** (FLAC 24-bit / ALAC iOS / AAC), dan **WebRTC** (Opus 510 kbps UDP), plus **USB Kabel (ADB Reverse)**
+- **VBAN UDP (6980)** — PCM 24/16-bit tanpa kompresi ke **VBAN Receptor**, lengkap dengan **QR download Android (Google Play) & iOS (App Store)**
+- **SonoBus P2P** — transmisi P2P Lossless UDP berlatensi rendah (~15–40 ms), lengkap dengan **QR download Android & iOS**
+
+### Receiver (HP → Laptop)
+- **Bluetooth Audio Receiver (Native)** — A2DP native Windows
+- **Hotspot / Wi-Fi Audio (`scrcpy`)** — Opus 128 kbps adaptive buffer (5 GHz `75 ms` / Hotspot `120 ms` / Wi-Fi `250 ms`), speaker HP tetap nyala (`--audio-dup`) atau mode mute
+- **Pair Nirkabel** — pairing 6 digit tanpa kabel (Wireless Debugging)
+
+### Multi-Output & Utilitas (Laptop)
+- **Voicemeeter Potato (A1–A5)** — kirim audio laptop ke TWS + headset kabel bersamaan
+- **Rapikan Sound VAIO** — sisakan hanya `out6` / `in6` lewat `IPolicyConfig::SetEndpointVisibility`
+- **Pulihkan Sound VAIO** — aktifkan kembali seluruh jalur virtual VAIO
+
+### Setup & Komponen
+- Gate setup awal memeriksa dan memasang komponen inti (`wasapi_capture.exe`, `FFmpeg`, `MediaMTX`, `ADB & scrcpy`) serta opsional (`Voicemeeter Potato` [UAC], `SonoBus` [UAC], `Bluetooth Audio Receiver` [Microsoft Store]) sebelum masuk ke hub utama.
+
+## Build Installer & Executable
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_release.ps1
+```
+Menghasilkan:
+- `bin\wasapi_capture.exe` — capture audio WASAPI & process loopback per-aplikasi
+- `Resonix.exe` — launcher WinExe tanpa jendela terminal hitam
+- `dist\ResonixSetup.exe` — installer Inno Setup 6 (UAC prompt, pilih lokasi folder, komponen pendukung, shortcut Desktop/Start Menu, Uninstaller)
+
+## Mode CLI (Opsional)
+Jalankan `Resonix.exe --cli` atau `Resonix.bat --cli` untuk memakai menu teks terklasifikasi dengan dukungan perintah `tx`, `qr`, `qr-apps`, `vban <IP> [24|16]`, `sonobus`, `status`, `stop [web|vban|rx|all]`, `menu`, `0`.
+
+## Dynamic Island & Background Playback (v6.0)
+- `/keepalive.wav` ditingkatkan ke `8s` `48 kHz` stereo carrier subsonik `20 Hz` (`~-42.7 dBFS`, exact integer cycles tanpa klik loop) agar melewati ambang durasi `≥5s` & deteksi hening Chromium/iOS WebKit.
+- Endpoint `/keepalive.wav` mendukung penuh **`206 Partial Content` (HTTP Range)** dan `HEAD` untuk iOS Safari `AVPlayer`.
+- Elemen `<audio>` menggunakan positioning non-`display:none`, `MediaMetadata` artwork ganda (`256px` & `512px`), watchdog resume latar belakang, dan perlindungan transisi `visibilitychange` agar swipe-up / kunci layar tidak mematikan audio.
 
 ## Measured Latency (Ping Benchmark, 2.4 GHz Ch 10)
 
@@ -30,32 +50,5 @@ Type commands continuously in one scrolling terminal (`resonix > `):
 | Laptop → HP (setelah AX203 `20 MHz Only` + tuning) | `3 ms` | `35 ms` | `99 ms` | 0% | 144.4 Mbps |
 | Laptop → HP (saat lonjakan putus-nyambung) | `22 ms` | `108 ms` | `183 ms` | 0% | 144.4 Mbps |
 
-```text
-Router (192.168.0.1)       | █ 1 ms avg (max 6 ms)
-HP - AX203 Optimal (20MHz) | ███████ 35 ms avg (max 99 ms)
-HP - Power Plan Fixed      | █████████ 44 ms avg (max 89 ms)
-HP - Sebelum Optimasi      | █████████████ 66 ms avg (max 135 ms)
-HP - Saat Lonjakan (Lag)   | ██████████████████████ 108 ms avg (max 183 ms)
-```
-
-## Mode & Buffer Configuration
-
-| Mode | Jalur Koneksi | Audio Buffer | Output Buffer | Codec |
-|---|---|---:|---:|---|
-| `[2]` Hotspot 5 GHz | HP ↔ Laptop langsung | `75 ms` | `15 ms` | Opus `128 kbps` |
-| `[2]` Hotspot 2.4 GHz | HP ↔ Laptop langsung | `120 ms` | `20 ms` | Opus `128 kbps` |
-| `[2]` Wi-Fi 2.4 GHz | HP → Router → Laptop | `250 ms` | `30 ms` | Opus `128 kbps` |
-| `[1]` Bluetooth Native | HP → Laptop (A2DP) | Windows default | Windows default | SBC/AAC |
-| `[4]` Laptop → HP (QR) | Laptop → Browser HP (`ws://`) | `20–240 ms` live | `10 ms` chunks | `SD` 24k i16 / `CD` 48k i16 / `HD` 48k f32 |
-| `[5]` Voicemeeter Potato | Laptop → A1–A5 | Delay kabel `120–200 ms` | — | `48 kHz` |
-
-## Device Compatibility
-
-| Perangkat | `[1]` Bluetooth (HP → Laptop) | `[2]`/`[3]` Hotspot/Wi-Fi (HP → Laptop) | `[4]` Laptop → HP (QR) |
-|---|---|---|---|
-| **Samsung (Android)** | Didukung penuh (A2DP) | Didukung penuh (`scrcpy` + `--audio-dup`) | Chrome / Samsung Internet |
-| **Huawei (HarmonyOS / EMUI)** | Didukung penuh (A2DP) | Didukung *(jika ADB/Wireless Debugging aktif)* | Huawei Browser / Petal / Chrome *(fallback `Blob`)* |
-| **iPhone / iPad (iOS)** | Didukung penuh (A2DP) | Tidak didukung *(khusus Android ADB)* | Safari 13–26 *(safe-area, `playsinline`, silent WAV bypass tombol Silent, `audioSession` iOS 17+)* |
-
 ## Design
-Zero background services, zero auto-startup. Private personal utility.
+Zero background services, zero auto-startup. Private personal utility (MIT License).

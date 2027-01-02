@@ -24,7 +24,7 @@ import zlib
 from typing import Dict, List, Optional, Tuple
 
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-BUILD_TAG = "v5.1"
+BUILD_TAG = "v6.0"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -1289,7 +1289,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div class="foot-row"><span>Output PC</span><span id="devName">Menunggu koneksi</span></div>
       <div class="foot-row"><span>Kirim ke HP</span><span id="fmtInfo">PCM &middot; 48.0 kHz &middot; 16-bit</span></div>
       <div class="foot-row"><span>Jalur</span><span id="connInfo">Wi-Fi / LAN</span></div>
-      <div class="foot-row"><span>Versi</span><span>Resonix v5.1</span></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v6.0</span></div>
     </footer>
   </section>
 
@@ -1379,9 +1379,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
 </main>
 
-<audio id="nativeOut" playsinline webkit-playsinline preload="none" style="display:none"></audio>
-<audio id="rtcSink" playsinline webkit-playsinline muted style="display:none"></audio>
-<audio id="keepAlive" src="/keepalive.wav" playsinline webkit-playsinline loop preload="auto" style="display:none"></audio>
+<audio id="nativeOut" playsinline webkit-playsinline preload="none" style="position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;left:-9999px;top:0"></audio>
+<audio id="rtcSink" playsinline webkit-playsinline muted style="position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;left:-9999px;top:0"></audio>
+<audio id="keepAlive" src="/keepalive.wav" playsinline webkit-playsinline loop preload="auto" style="position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;left:-9999px;top:0"></audio>
 
 <script>
 (() => {
@@ -1535,6 +1535,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let nativeLiveBps = 0;
   let nativeFallbackUsed = false;
   let switchingEngine = false;
+  let userStopping = false;
+  let lastVisChangeAt = 0;
+  let bgWatchdogTimer = null;
   let quality = 'cd';
   let roomMode = 'stereo';
   let myClientId = 0;
@@ -2019,7 +2022,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       stopWebRtcStream();
       for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
       activeSources = [];
-      try { keepAlive.pause(); } catch (_) {}
+      if (engine === 'native') { try { keepAlive.pause(); } catch (_) {} }
       cancelAnimationFrame(rafId);
       lastLiveBufTxt = ''; liveBufEl.textContent = '';
       if (engine === 'webrtc') {
@@ -3259,8 +3262,13 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       const uSrc = audioCtx.createBufferSource(); uSrc.buffer = uBuf; uSrc.connect(audioCtx.destination); uSrc.start(0);
     } catch (_) {}
     if (keepOn) {
-      keepAlive.volume = 0.01;
-      try { keepAlive.play().catch(() => {}); } catch (_) {}
+      keepAlive.loop = true;
+      keepAlive.muted = false;
+      keepAlive.volume = 0.45;
+      try {
+        const kp = keepAlive.play();
+        if (kp && kp.then) kp.then(() => { if (running) updateMediaSession(true); }).catch(() => {});
+      } catch (_) {}
     } else {
       try { keepAlive.pause(); } catch (_) {}
     }
@@ -3271,16 +3279,39 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     try {
       if (!('mediaSession' in navigator)) return;
       if (playing) {
+        const engAlbum = roomMode === 'surround'
+          ? '3D Surround · Live'
+          : (engine === 'webrtc' ? 'WebRTC · Live' : (engine === 'native' ? 'Stream · Live' : 'PCM · Live'));
         navigator.mediaSession.metadata = new MediaMetadata({
           title: 'Resonix',
           artist: currentDevice || 'Laptop Audio',
-          album: roomMode === 'surround' ? '3D Surround' : 'Live Audio',
-          artwork: [{ src: location.origin + '/icon.png', sizes: '256x256', type: 'image/png' }],
+          album: engAlbum,
+          artwork: [
+            { src: location.origin + '/icon.png', sizes: '256x256', type: 'image/png' },
+            { src: location.origin + '/logo.png', sizes: '512x512', type: 'image/png' },
+          ],
         });
         navigator.mediaSession.playbackState = 'playing';
-      } else navigator.mediaSession.playbackState = 'paused';
-      navigator.mediaSession.setActionHandler('play', () => { if (!running) start(); });
-      navigator.mediaSession.setActionHandler('pause', () => { if (running) stop(); });
+        try { navigator.mediaSession.setPositionState(null); } catch (_) {}
+      } else {
+        navigator.mediaSession.playbackState = 'paused';
+      }
+      navigator.mediaSession.setActionHandler('play', () => {
+        if (!running) {
+          start();
+        } else {
+          if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+          if (engine !== 'native') keepAlive.play().catch(() => {});
+        }
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        if (running) { userStopping = true; stop(); }
+      });
+      try {
+        navigator.mediaSession.setActionHandler('stop', () => {
+          if (running) { userStopping = true; stop(); }
+        });
+      } catch (_) {}
       ['previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto'].forEach(a => {
         try { navigator.mediaSession.setActionHandler(a, null); } catch (_) {}
       });
@@ -3535,6 +3566,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function start() {
+    userStopping = false;
     running = true; playBtn.classList.add('active');
     rxBytesWin = 0; rxWinStart = nowPerf(); rxRateText = ''; lastLiveBufTxt = ''; nativeLiveBps = 0;
     rtcPrevBytes = 0; rtcPrevStatsTs = 0; rtcPrevJbDelay = 0; rtcPrevJbCount = 0;
@@ -3547,6 +3579,19 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       setupAudio(true);
     }
     updateMediaSession(true); requestWakeLock(); connectWs();
+    clearInterval(bgWatchdogTimer);
+    bgWatchdogTimer = setInterval(() => {
+      if (!running || userStopping || switchingEngine) return;
+      if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+        audioCtx.resume().catch(() => {});
+      }
+      if (engine !== 'native' && keepAlive.paused) {
+        keepAlive.loop = true;
+        keepAlive.muted = false;
+        keepAlive.volume = 0.45;
+        keepAlive.play().then(() => { if (running) updateMediaSession(true); }).catch(() => {});
+      }
+    }, 1500);
     clearInterval(statsTimer);
     statsTimer = setInterval(() => {
       if (!running) {
@@ -3619,8 +3664,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   }
 
   function stop() {
+    userStopping = true;
     running = false; playBtn.classList.remove('active');
     clearTimeout(reconnectTimer); clearInterval(statsTimer); clearInterval(syncTimer);
+    clearInterval(bgWatchdogTimer); bgWatchdogTimer = null;
     lastLiveBufTxt = ''; liveBufEl.textContent = ''; rxRateText = ''; nativeLiveBps = 0;
     remoteSpec.fill(0); remoteSpecAt = 0; remoteSpecPeak = 0;
     updateFormatLabel();
@@ -3632,10 +3679,38 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     updateMediaSession(false); releaseWakeLock();
     cancelAnimationFrame(rafId); smoothBars.fill(0); drawDial();
     setStatus('', 'Berhenti');
+    setTimeout(() => { userStopping = false; }, 250);
   }
 
+  keepAlive.addEventListener('playing', () => {
+    if (running) updateMediaSession(true);
+  });
+  keepAlive.addEventListener('timeupdate', () => {
+    if (running && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+      audioCtx.resume().catch(() => {});
+      nextTime = 0;
+    }
+  });
   keepAlive.addEventListener('pause', () => {
-    if (running && (engine === 'sync' || (engine === 'webrtc' && rtcAudioViaWebAudio)) && !switchingEngine) stop();
+    if (!running || userStopping || switchingEngine || engine === 'native') return;
+    if (nowPerf() - lastVisChangeAt < 1800) {
+      setTimeout(() => {
+        if (running && !userStopping && engine !== 'native' && keepAlive.paused) {
+          keepAlive.play().catch(() => {});
+          if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+        }
+      }, 180);
+      return;
+    }
+    setTimeout(() => {
+      if (running && !userStopping && !switchingEngine && engine !== 'native' && keepAlive.paused) {
+        if (document.hidden && nowPerf() - lastVisChangeAt < 3500) {
+          keepAlive.play().catch(() => {});
+          return;
+        }
+        stop();
+      }
+    }, 120);
   });
   playBtn.addEventListener('click', () => running ? stop() : start());
   muteBtn.addEventListener('click', toggleMute);
@@ -3691,15 +3766,27 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   });
 
   document.addEventListener('visibilitychange', () => {
+    lastVisChangeAt = nowPerf();
     if (document.hidden) {
       cancelAnimationFrame(rafId);
       cancelAnimationFrame(roomRafId);
+      if (running) {
+        setTimeout(() => {
+          if (!running || userStopping) return;
+          if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+            audioCtx.resume().catch(() => {});
+          }
+          if (engine !== 'native' && keepAlive.paused) {
+            keepAlive.play().catch(() => {});
+          }
+        }, 150);
+      }
       return;
     }
     if (running) {
       if (engine === 'sync' || (engine === 'webrtc' && rtcAudioViaWebAudio) || (engine === 'native' && !!nativeSourceNode)) {
         if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) { audioCtx.resume().catch(() => {}); nextTime = 0; }
-        if (engine === 'sync' || (engine === 'webrtc' && rtcAudioViaWebAudio)) {
+        if (engine !== 'native') {
           try { keepAlive.play().catch(() => {}); } catch (_) {}
         }
       }
@@ -3881,6 +3968,15 @@ def find_mediamtx() -> Optional[str]:
 
 MEDIAMTX_EXE: Optional[str] = find_mediamtx()
 WEBRTC_READY: bool = bool(FFMPEG_EXE and MEDIAMTX_EXE)
+
+
+def refresh_external_tools() -> Tuple[bool, bool]:
+    """Re-detect FFmpeg & MediaMTX after in-app installation without restarting."""
+    global FFMPEG_EXE, MEDIAMTX_EXE, WEBRTC_READY
+    FFMPEG_EXE = find_ffmpeg()
+    MEDIAMTX_EXE = find_mediamtx()
+    WEBRTC_READY = bool(FFMPEG_EXE and MEDIAMTX_EXE)
+    return bool(FFMPEG_EXE), bool(MEDIAMTX_EXE)
 
 _VBAN_SR_TABLE = [
     6000, 12000, 24000, 48000, 96000, 192000, 384000,
@@ -4397,24 +4493,39 @@ def build_streaming_wav_header(sample_rate: int, channels: int, bits: int) -> by
 
 
 def _build_keepalive_wav() -> bytes:
-    # 48 kHz stereo matching Web Audio prevents iOS CoreAudio sample-rate mismatch glitches
+    # 8s 48kHz stereo 20Hz subsonic carrier (~-42.7 dBFS, 160 exact cycles -> zero loop click).
+    # Satisfies Chromium's >=5s MediaSession duration & audible power threshold and iOS AVAudioSession
+    # while remaining >35 dB below human hearing threshold at 20 Hz.
+    import math
     sr = 48000
     channels = 2
-    duration_s = 2
+    duration_s = 8
     frames = sr * duration_s
-    samples = bytearray(frames * channels * 2)
-    for sec in range(duration_s):
-        idx = sec * sr * channels * 2
-        samples[idx] = 1
-        samples[idx + 2] = 1
-    data_len = len(samples)
+    freq = 20.0
+    amp = 240.0
+    try:
+        import numpy as np
+        t = np.arange(frames, dtype=np.float64) / float(sr)
+        mono = np.round(np.sin(2.0 * math.pi * freq * t) * amp).astype("<i2")
+        stereo = np.empty(frames * 2, dtype="<i2")
+        stereo[0::2] = mono
+        stereo[1::2] = mono
+        pcm_bytes = stereo.tobytes()
+    except Exception:
+        buf = bytearray(frames * channels * 2)
+        two_pi_f = 2.0 * math.pi * freq / float(sr)
+        for i in range(frames):
+            s = int(round(math.sin(two_pi_f * i) * amp))
+            struct.pack_into("<hh", buf, i * 4, s, s)
+        pcm_bytes = bytes(buf)
+    data_len = len(pcm_bytes)
     hdr = struct.pack(
         "<4sI4s4sIHHIIHH4sI",
         b"RIFF", 36 + data_len, b"WAVE",
         b"fmt ", 16, 1, channels, sr, sr * channels * 2, channels * 2, 16,
         b"data", data_len,
     )
-    return hdr + bytes(samples)
+    return hdr + pcm_bytes
 
 
 KEEPALIVE_WAV = _build_keepalive_wav()
@@ -6086,9 +6197,35 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
 
         if path == "/keepalive.wav":
             body = KEEPALIVE_WAV
+            total = len(body)
+            rng = headers.get("range", "")
+            m_rng = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m_rng and total > 0:
+                s_str, e_str = m_rng.groups()
+                start = int(s_str) if s_str else max(0, total - int(e_str or "0"))
+                end = int(e_str) if (s_str and e_str) else total - 1
+                end = min(end, total - 1)
+                if start >= total or start > end:
+                    conn.sendall(
+                        f"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{total}\r\nConnection: close\r\n\r\n".encode("ascii")
+                    )
+                    return
+                slice_data = body[start:end + 1]
+                conn.sendall(
+                    (
+                        "HTTP/1.1 206 Partial Content\r\nContent-Type: audio/wav\r\n"
+                        "Accept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\n"
+                        f"Content-Range: bytes {start}-{end}/{total}\r\n"
+                        f"Content-Length: {len(slice_data)}\r\nConnection: close\r\n\r\n"
+                    ).encode("ascii") + (b"" if method == "HEAD" else slice_data)
+                )
+                return
             conn.sendall(
-                b"HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nAccept-Ranges: bytes\r\nCache-Control: public, max-age=3600\r\n"
-                + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii") + body
+                (
+                    "HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\n"
+                    "Accept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\n"
+                    f"Content-Length: {total}\r\nConnection: close\r\n\r\n"
+                ).encode("ascii") + (b"" if method == "HEAD" else body)
             )
             return
 

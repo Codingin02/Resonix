@@ -3,3 +3,8 @@ last_ip.txt
 *.tmp
 .DS_Store
 Thumbs.db
+dist/
+bin/
+Resonix.exe
+scripts/__pycache__/
+docs/
