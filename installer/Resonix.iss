@@ -4,7 +4,7 @@ AppName=Resonix
 AppVersion=7.0.0
 AppVerName=Resonix v7.0 (Rust + C++20)
 AppPublisher=Codingin02
-DefaultDirName={autopf}\Resonix
+DefaultDirName={code:GetDefaultInstallDir}
 DefaultGroupName=Resonix
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -64,6 +64,16 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Filename: "{app}\Resonix.exe"; Description: "Jalankan Resonix sekarang"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
+function GetDefaultInstallDir(Param: String): String;
+begin
+  if DirExists('D:\Programs') then
+    Result := 'D:\Programs\Resonix'
+  else if DirExists('D:\') then
+    Result := 'D:\Resonix'
+  else
+    Result := ExpandConstant('{autopf}\Resonix');
+end;
+
 function HasAnyDepSelected: Boolean;
 begin
   Result :=
