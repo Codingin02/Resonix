@@ -7,6 +7,7 @@ import argparse
 import base64
 import ctypes
 import hashlib
+import http.client
 import json
 import os
 import queue
@@ -23,7 +24,7 @@ import zlib
 from typing import Dict, List, Optional, Tuple
 
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-BUILD_TAG = "v3.0"
+BUILD_TAG = "v4.0"
 EXIT_DEVICE_CHANGED = 42
 
 # ---------------------------------------------------------------------------
@@ -1053,9 +1054,10 @@ PLAYER_HTML = r"""<!DOCTYPE html>
           <span class="glass-title">Mesin</span>
           <span id="engineMeta" class="glass-spec">Anti-Lag &middot; Lossless</span>
         </div>
-        <div id="eSeg" class="glass-seg cols-2" style="--seg-count:2" role="radiogroup" aria-label="Mesin audio">
+        <div id="eSeg" class="glass-seg cols-3" style="--seg-count:3" role="radiogroup" aria-label="Mesin audio">
           <div class="glass-thumb"></div>
-          <span class="glass-opt on" data-engine="native">Native</span>
+          <span class="glass-opt on" data-engine="webrtc">WebRTC</span>
+          <span class="glass-opt" data-engine="native">Native</span>
           <span class="glass-opt" data-engine="sync">Sync</span>
         </div>
       </div>
@@ -1130,7 +1132,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
       <div class="foot-row"><span>Format</span><span id="fmtInfo">Hi-Res &middot; 48.0 kHz &middot; Lossless</span></div>
       <div class="foot-row"><span>Perangkat</span><span id="listenerCnt">-</span></div>
       <div class="foot-row"><span>Player Luar</span><button id="copyStreamBtn" class="copy-btn" type="button">Salin URL</button></div>
-      <div class="foot-row"><span>Versi</span><span>Resonix v3.0</span></div>
+      <div class="foot-row"><span>Versi</span><span>Resonix v4.0</span></div>
     </footer>
   </section>
 
@@ -1226,6 +1228,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 <script>
 (() => {
   const SERVER_HAS_FFMPEG = __HAS_FFMPEG__;
+  const SERVER_HAS_WEBRTC = __HAS_WEBRTC__;
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
                 (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -1253,7 +1256,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   const QUALITY_OPTS = ['low', 'std', 'cd', 'hires'];
   const MODE_OPTS = ['mono', 'stereo', 'surround'];
-  const ENGINE_OPTS = ['native', 'sync'];
+  const ENGINE_OPTS = ['webrtc', 'native', 'sync'];
   const LEGACY_Q = { sd: 'std', hd: 'hires' };
   const QUALITY_INFO = {
     low:   { name: 'Low',    div: 3, bits: '16-bit',       bitNum: 16 },
@@ -1337,7 +1340,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let muted = false;
   let volumePct = 100;
   let lastVolume = 100;
-  let engine = SERVER_HAS_FFMPEG ? 'native' : 'sync';
+  let engine = SERVER_HAS_WEBRTC ? 'webrtc' : (SERVER_HAS_FFMPEG ? 'native' : 'sync');
+  let rtcPc = null;
   let nativeFallbackUsed = false;
   let switchingEngine = false;
   let quality = 'hires';
@@ -1545,9 +1549,9 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   function updateEngineUI() {
     if (engineMeta) {
-      engineMeta.textContent = engine === 'native'
-        ? ('Anti-Lag · ' + nativeFormatText())
-        : 'Low-Latency · EQ · 3D';
+      if (engine === 'webrtc') engineMeta.textContent = 'UDP Real-Time · Opus 510k';
+      else if (engine === 'native') engineMeta.textContent = 'Anti-Lag · ' + nativeFormatText();
+      else engineMeta.textContent = 'Low-Latency · EQ · 3D';
     }
     document.querySelectorAll('[data-engine]').forEach(el => el.classList.toggle('on', el.dataset.engine === engine));
     if (eGlassCtrl) eGlassCtrl.sync(true);
@@ -1557,6 +1561,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const info = QUALITY_INFO[quality] || QUALITY_INFO.hires;
     const effRate = sampleRate / info.div;
     const effKhz = (effRate / 1000).toFixed(1);
+    if (engine === 'webrtc') {
+      qSpec.textContent = '48.0 kHz · Opus 510 kbps · UDP';
+      fmtInfo.textContent = 'WebRTC UDP · 48.0 kHz · Opus 510k';
+      updateEngineUI();
+      return;
+    }
     if (engine === 'native') {
       const nf = nativeFormatText();
       qSpec.textContent = effKhz + ' kHz · ' + nf;
@@ -1636,33 +1646,39 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   let mGlassCtrl = null;
 
   function applyEngine(eng) {
-    const want = (eng === 'native' && SERVER_HAS_FFMPEG) ? 'native' : 'sync';
+    let want = eng;
+    if (want === 'webrtc' && !SERVER_HAS_WEBRTC) want = SERVER_HAS_FFMPEG ? 'native' : 'sync';
+    if (want === 'native' && !SERVER_HAS_FFMPEG) want = 'sync';
+    if (!ENGINE_OPTS.includes(want)) want = 'sync';
     if (want === engine) { updateEngineUI(); return; }
     engine = want;
     nativeFallbackUsed = false;
-    try { localStorage.setItem('resonix_engine_v30', engine); } catch (_) {}
-    if (engine === 'native' && roomMode === 'surround') {
+    try { localStorage.setItem('resonix_engine_v40', engine); } catch (_) {}
+    if (engine !== 'sync' && roomMode === 'surround') {
       wsSend({ type: 'set_mode', mode: 'stereo' });
     }
     updateFormatLabel();
     sendTune();
     if (running) {
       switchingEngine = true;
-      if (engine === 'native') {
-        for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
-        activeSources = [];
-        try { keepAlive.pause(); } catch (_) {}
-        cancelAnimationFrame(rafId);
-        lastLiveBufTxt = ''; liveBufEl.textContent = '';
+      stopWebRtcStream();
+      for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
+      activeSources = [];
+      try { keepAlive.pause(); } catch (_) {}
+      cancelAnimationFrame(rafId);
+      lastLiveBufTxt = ''; liveBufEl.textContent = '';
+      if (engine === 'webrtc') {
+        drawDial();
+        startWebRtcStream();
+      } else if (engine === 'native') {
         drawDial();
         startNativeStream(false);
       } else {
-        stopNativeStream();
         setupAudio();
         nextTime = 0;
         if (!document.hidden && activeView === 'home') { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawDial); }
       }
-      setTimeout(() => { switchingEngine = false; }, 120);
+      setTimeout(() => { switchingEngine = false; }, 160);
     } else {
       drawDial();
     }
@@ -2528,12 +2544,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     const specB = getCssVar('--spec-b') || '#c79256';
     const mutedCol = getCssVar('--muted') || '#9e958a';
     ctx2d.clearRect(0, 0, w, h);
-    ctx2d.strokeStyle = (running && engine === 'native') ? specB : 'rgba(207,211,217,0.16)';
-    ctx2d.lineWidth = (running && engine === 'native') ? 2.4 : 1.4;
+    ctx2d.strokeStyle = (running && engine !== 'sync') ? specB : 'rgba(207,211,217,0.16)';
+    ctx2d.lineWidth = (running && engine !== 'sync') ? 2.4 : 1.4;
     ctx2d.beginPath(); ctx2d.arc(cx, cy, baseR - 4, 0, Math.PI * 2); ctx2d.stroke();
     ctx2d.lineCap = 'round';
-    if (running && engine === 'native') {
-      // Static crisp bronze active halo -> ZERO FPS loop overhead in Native mode!
+    if (running && engine !== 'sync') {
+      // Static crisp bronze active halo -> ZERO FPS loop overhead in WebRTC / Native mode!
       ctx2d.strokeStyle = specB; ctx2d.lineWidth = 2.2; ctx2d.globalAlpha = 0.72;
       ctx2d.beginPath();
       for (let i = 0; i < BARS; i++) {
@@ -2611,14 +2627,99 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function stopNativeStream() {
     try {
       nativeOut.pause();
+      nativeOut.srcObject = null;
       nativeOut.removeAttribute('src');
       nativeOut.load();
     } catch (_) {}
   }
 
+  function stopWebRtcStream() {
+    if (rtcPc) {
+      try { rtcPc.oniceconnectionstatechange = null; rtcPc.onconnectionstatechange = null; rtcPc.ontrack = null; rtcPc.close(); } catch (_) {}
+      rtcPc = null;
+    }
+    stopNativeStream();
+  }
+
+  async function startWebRtcStream() {
+    if (!SERVER_HAS_WEBRTC || !('RTCPeerConnection' in window)) {
+      if (SERVER_HAS_FFMPEG) applyEngine('native');
+      else applyEngine('sync');
+      return;
+    }
+    // Unlock iOS Safari media element synchronously during tap gesture before async WHEP fetch
+    try {
+      nativeOut.src = '/keepalive.wav';
+      nativeOut.muted = muted;
+      const up = nativeOut.play();
+      if (up && up.catch) up.catch(() => {});
+    } catch (_) {}
+
+    setStatus('wait', 'WebRTC UDP...');
+    updateFormatLabel();
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    rtcPc = pc;
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.ontrack = (ev) => {
+      if (rtcPc !== pc || !running || engine !== 'webrtc') return;
+      const ms = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+      nativeOut.removeAttribute('src');
+      nativeOut.srcObject = ms;
+      nativeOut.muted = muted;
+      try { nativeOut.volume = muted ? 0 : clamp(volumePct / 100, 0, 1); } catch (_) {}
+      nativeOut.play().catch(() => {});
+    };
+    const onState = () => {
+      if (rtcPc !== pc || !running || engine !== 'webrtc') return;
+      const st = pc.connectionState || pc.iceConnectionState;
+      if (st === 'connected' || st === 'completed') {
+        setStatus('live', 'Live · UDP');
+        updateMediaSession(true);
+      } else if (st === 'failed') {
+        stopWebRtcStream();
+        if (SERVER_HAS_FFMPEG) applyEngine('native');
+        else applyEngine('sync');
+      }
+    };
+    pc.oniceconnectionstatechange = onState;
+    pc.onconnectionstatechange = onState;
+
+    try {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await new Promise(resolve => {
+        if (pc.iceGatheringState === 'complete') { resolve(); return; }
+        const tmr = setTimeout(resolve, 450);
+        pc.onicegatheringstatechange = () => {
+          if (pc.iceGatheringState === 'complete') { clearTimeout(tmr); resolve(); }
+        };
+      });
+      if (rtcPc !== pc || !running || engine !== 'webrtc') return;
+      const resp = await fetch('/webrtc/whep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/sdp' },
+        body: pc.localDescription.sdp,
+      });
+      if (!resp.ok) throw new Error('WHEP ' + resp.status);
+      const ansSdp = await resp.text();
+      if (rtcPc !== pc || !running || engine !== 'webrtc') return;
+      await pc.setRemoteDescription({ type: 'answer', sdp: ansSdp });
+    } catch (_) {
+      if (rtcPc === pc && running && engine === 'webrtc') {
+        stopWebRtcStream();
+        if (SERVER_HAS_FFMPEG) applyEngine('native');
+        else applyEngine('sync');
+      }
+    }
+  }
+
   nativeOut.addEventListener('playing', () => {
     if (running && engine === 'native') {
       setStatus('live', 'Live · Native');
+      updateFormatLabel();
+      updateMediaSession(true);
+    } else if (running && engine === 'webrtc' && nativeOut.srcObject) {
+      setStatus('live', 'Live · UDP');
       updateFormatLabel();
       updateMediaSession(true);
     }
@@ -2627,7 +2728,8 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     if (running && engine === 'native') setStatus('wait', 'Buffering...');
   });
   nativeOut.addEventListener('pause', () => {
-    if (running && engine === 'native' && !switchingEngine) stop();
+    if (running && (engine === 'native' || engine === 'webrtc') && !switchingEngine && nativeOut.srcObject) stop();
+    else if (running && engine === 'native' && !switchingEngine) stop();
   });
   nativeOut.addEventListener('error', () => {
     if (running && engine === 'native' && !nativeFallbackUsed) startNativeStream(true);
@@ -2931,16 +3033,18 @@ PLAYER_HTML = r"""<!DOCTYPE html>
   function start() {
     running = true; playBtn.classList.add('active');
     rxBytesWin = 0; rxWinStart = nowPerf(); rxRateText = ''; lastLiveBufTxt = '';
-    if (engine === 'native' && SERVER_HAS_FFMPEG) {
+    if (engine === 'webrtc' && SERVER_HAS_WEBRTC) {
+      startWebRtcStream();
+    } else if (engine === 'native' && SERVER_HAS_FFMPEG) {
       startNativeStream(false);
     } else {
-      if (engine === 'native') engine = 'sync';
+      if (engine !== 'sync') engine = 'sync';
       setupAudio();
     }
     updateMediaSession(true); requestWakeLock(); connectWs();
     clearInterval(statsTimer);
     statsTimer = setInterval(() => {
-      if (!running || engine === 'native' || !audioCtx) {
+      if (!running || engine !== 'sync' || !audioCtx) {
         if (lastLiveBufTxt !== '') { lastLiveBufTxt = ''; liveBufEl.textContent = ''; }
         return;
       }
@@ -2963,7 +3067,7 @@ PLAYER_HTML = r"""<!DOCTYPE html>
     running = false; playBtn.classList.remove('active');
     clearTimeout(reconnectTimer); clearInterval(statsTimer); clearInterval(syncTimer);
     lastLiveBufTxt = ''; liveBufEl.textContent = ''; rxRateText = ''; updateFormatLabel();
-    stopNativeStream();
+    stopWebRtcStream();
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     for (let i = 0; i < activeSources.length; i++) { try { activeSources[i].node.stop(); } catch (_) {} }
     activeSources = [];
@@ -3073,8 +3177,12 @@ PLAYER_HTML = r"""<!DOCTYPE html>
 
   try {
     const st = localStorage.getItem('resonix_theme'); if (st) applyTheme(st);
-    const se_eng = localStorage.getItem('resonix_engine_v30');
-    if (se_eng) engine = (se_eng === 'native' && SERVER_HAS_FFMPEG) ? 'native' : 'sync';
+    const se_eng = localStorage.getItem('resonix_engine_v40');
+    if (se_eng) {
+      if (se_eng === 'webrtc' && SERVER_HAS_WEBRTC) engine = 'webrtc';
+      else if (se_eng === 'native' && SERVER_HAS_FFMPEG) engine = 'native';
+      else engine = 'sync';
+    }
     const sq = localStorage.getItem('resonix_quality_v30'); if (sq) applyQuality(sq);
     const sd = localStorage.getItem('resonix_delay_v30'); if (sd) { delaySlider.value = sd; applyDelay(sd); }
     const se = localStorage.getItem('resonix_eq8');
@@ -3195,6 +3303,532 @@ def find_ffmpeg() -> Optional[str]:
 
 
 FFMPEG_EXE: Optional[str] = find_ffmpeg()
+
+
+def find_mediamtx() -> Optional[str]:
+    hit = shutil.which("mediamtx")
+    if hit and os.path.isfile(hit):
+        return hit
+    local_bin = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Resonix", "bin", "mediamtx.exe")
+    if os.path.isfile(local_bin):
+        return local_bin
+    pkg_root = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Packages")
+    if os.path.isdir(pkg_root):
+        try:
+            for entry in os.listdir(pkg_root):
+                if "mediamtx" not in entry.lower():
+                    continue
+                for r, _, files in os.walk(os.path.join(pkg_root, entry)):
+                    if "mediamtx.exe" in files:
+                        return os.path.join(r, "mediamtx.exe")
+        except OSError:
+            pass
+    return None
+
+
+MEDIAMTX_EXE: Optional[str] = find_mediamtx()
+WEBRTC_READY: bool = bool(FFMPEG_EXE and MEDIAMTX_EXE)
+
+_VBAN_SR_TABLE = [
+    6000, 12000, 24000, 48000, 96000, 192000, 384000,
+    8000, 16000, 32000, 64000, 128000, 256000, 512000,
+    11025, 22050, 44100, 88200, 176400, 352800, 705600,
+]
+
+
+def _pick_free_tcp_port(start: int, host: str = "127.0.0.1") -> int:
+    for p in range(start, start + 40):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind((host, p))
+            return p
+        except OSError:
+            pass
+        finally:
+            s.close()
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.bind((host, 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+def _pick_free_udp_pair(ext_start: int = 8189, mtx_start: int = 8190) -> Tuple[int, int]:
+    for off in range(0, 60, 2):
+        ep, mp = ext_start + off, mtx_start + off
+        s1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s1.bind(("0.0.0.0", ep))
+            s2.bind(("127.0.0.1", mp))
+            return ep, mp
+        except OSError:
+            pass
+        finally:
+            s1.close()
+            s2.close()
+    return ext_start, mtx_start
+
+
+class UdpRelay:
+    """Firewall-safe UDP relay using python.exe's existing Public/Private Allow rule -> loopback MediaMTX."""
+
+    def __init__(self, ext_port: int, target_port: int) -> None:
+        self.ext_port = ext_port
+        self.target_port = target_port
+        self.last_activity = time.monotonic()
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._peers: Dict[Tuple[str, int], Tuple[socket.socket, List[float]]] = {}
+        self.ext_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.ext_sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 262144)
+        self.ext_sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 262144)
+        self.ext_sock.bind(("0.0.0.0", ext_port))
+        self.ext_sock.settimeout(0.5)
+        threading.Thread(target=self._rx_loop, daemon=True).start()
+
+    def _rx_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                data, addr = self.ext_sock.recvfrom(65535)
+            except socket.timeout:
+                self._prune_idle()
+                continue
+            except OSError:
+                break
+            now = time.monotonic()
+            self.last_activity = now
+            with self._lock:
+                entry = self._peers.get(addr)
+                if entry is None:
+                    if len(self._peers) >= 32:
+                        oldest_k = min(self._peers.keys(), key=lambda k: self._peers[k][1][0])
+                        old_s, _ = self._peers.pop(oldest_k)
+                        try:
+                            old_s.close()
+                        except OSError:
+                            pass
+                    ps = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    ps.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 262144)
+                    ps.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 262144)
+                    ps.settimeout(1.0)
+                    ts_box = [now]
+                    self._peers[addr] = (ps, ts_box)
+                    threading.Thread(target=self._peer_loop, args=(addr, ps, ts_box), daemon=True).start()
+                else:
+                    ps, ts_box = entry
+                    ts_box[0] = now
+            try:
+                ps.sendto(data, ("127.0.0.1", self.target_port))
+            except OSError:
+                pass
+
+    def _peer_loop(self, addr: Tuple[str, int], ps: socket.socket, ts_box: List[float]) -> None:
+        while not self._stop.is_set():
+            try:
+                data, _ = ps.recvfrom(65535)
+            except socket.timeout:
+                if time.monotonic() - ts_box[0] > 45.0:
+                    break
+                continue
+            except OSError:
+                break
+            now = time.monotonic()
+            ts_box[0] = now
+            self.last_activity = now
+            try:
+                self.ext_sock.sendto(data, addr)
+            except OSError:
+                break
+        with self._lock:
+            cur = self._peers.get(addr)
+            if cur and cur[0] is ps:
+                self._peers.pop(addr, None)
+        try:
+            ps.close()
+        except OSError:
+            pass
+
+    def _prune_idle(self) -> None:
+        now = time.monotonic()
+        with self._lock:
+            dead = [k for k, (_, ts_box) in self._peers.items() if now - ts_box[0] > 45.0]
+            for k in dead:
+                ps, _ = self._peers.pop(k)
+                try:
+                    ps.close()
+                except OSError:
+                    pass
+
+    def stop(self) -> None:
+        self._stop.set()
+        try:
+            self.ext_sock.close()
+        except OSError:
+            pass
+        with self._lock:
+            peers = list(self._peers.values())
+            self._peers.clear()
+        for ps, _ in peers:
+            try:
+                ps.close()
+            except OSError:
+                pass
+
+
+class WebRtcHub:
+    """On-demand MediaMTX + ffmpeg Opus 510k RTSP publisher + firewall-safe UDP relay (WHEP)."""
+
+    def __init__(self, hub: "AudioBroadcaster") -> None:
+        self.hub = hub
+        self.lock = threading.Lock()
+        self.mtx_proc: Optional[subprocess.Popen] = None
+        self.ff_proc: Optional[subprocess.Popen] = None
+        self.relay: Optional[UdpRelay] = None
+        self.sub_q: Optional[queue.Queue] = None
+        self.tmp_dir: str = ""
+        self.rtsp_port: int = 8554
+        self.whep_port: int = 8889
+        self.ext_udp_port: int = 8189
+        self.mtx_udp_port: int = 8190
+        self.last_hit: float = 0.0
+        self._stop_ev = threading.Event()
+        self._watcher_running = False
+
+    def ensure_running(self, host_ips: List[str]) -> bool:
+        if not WEBRTC_READY:
+            return False
+        with self.lock:
+            now = time.monotonic()
+            self.last_hit = now
+            if self.mtx_proc and self.mtx_proc.poll() is None and self.ff_proc and self.ff_proc.poll() is None and self.relay:
+                return True
+            self._stop_locked()
+            self._stop_ev.clear()
+            self.rtsp_port = _pick_free_tcp_port(8554)
+            self.whep_port = _pick_free_tcp_port(8889)
+            self.ext_udp_port, self.mtx_udp_port = _pick_free_udp_pair(8189, 8190)
+
+            hosts: List[str] = []
+            for ip in list(host_ips) + ["127.0.0.1"]:
+                if ip and ip not in hosts:
+                    hosts.append(ip)
+            self.tmp_dir = tempfile.mkdtemp(prefix="resonix_mtx_")
+            cfg_path = os.path.join(self.tmp_dir, "mediamtx.yml")
+            hosts_yaml = "\n".join(f"  - {h}" for h in hosts)
+            cfg_txt = (
+                "logLevel: error\n"
+                "rtsp: yes\n"
+                f"rtspAddress: 127.0.0.1:{self.rtsp_port}\n"
+                "rtmp: no\n"
+                "hls: no\n"
+                "srt: no\n"
+                "webrtc: yes\n"
+                f"webrtcAddress: 127.0.0.1:{self.whep_port}\n"
+                "webrtcEncryption: no\n"
+                f"webrtcLocalUDPAddress: 127.0.0.1:{self.mtx_udp_port}\n"
+                'webrtcLocalTCPAddress: ""\n'
+                "webrtcIPsFromInterfaces: no\n"
+                "webrtcAdditionalHosts:\n"
+                f"{hosts_yaml}\n"
+                "paths:\n"
+                "  resonix: {}\n"
+            )
+            with open(cfg_path, "w", encoding="ascii") as f:
+                f.write(cfg_txt)
+
+            try:
+                self.relay = UdpRelay(self.ext_udp_port, self.mtx_udp_port)
+                self.mtx_proc = subprocess.Popen(
+                    [str(MEDIAMTX_EXE), cfg_path],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    cwd=self.tmp_dir,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except OSError:
+                self._stop_locked()
+                return False
+
+            # Wait up to 2.5s for MediaMTX RTSP TCP port
+            ready = False
+            dl = time.monotonic() + 2.5
+            while time.monotonic() < dl:
+                if self.mtx_proc.poll() is not None:
+                    break
+                try:
+                    ts = socket.create_connection(("127.0.0.1", self.rtsp_port), timeout=0.2)
+                    ts.close()
+                    ready = True
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            if not ready:
+                self._stop_locked()
+                return False
+
+            sr = int(self.hub.sample_rate or 48000)
+            ff_cmd = [
+                str(FFMPEG_EXE), "-hide_banner", "-loglevel", "error",
+                "-fflags", "+nobuffer", "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "pipe:0",
+                "-c:a", "libopus", "-b:a", "510k", "-vbr", "off", "-frame_duration", "20",
+                "-application", "audio", "-ar", "48000",
+                "-f", "rtsp", "-rtsp_transport", "tcp",
+                f"rtsp://127.0.0.1:{self.rtsp_port}/resonix",
+            ]
+            try:
+                ff = subprocess.Popen(
+                    ff_cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    bufsize=0,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except OSError:
+                self._stop_locked()
+                return False
+            self.ff_proc = ff
+            sub_q = self.hub.add_pcm_sub()
+            self.sub_q = sub_q
+
+            def _feed() -> None:
+                try:
+                    stdin = ff.stdin
+                    while not self._stop_ev.is_set() and ff.poll() is None:
+                        try:
+                            item = sub_q.get(timeout=0.4)
+                        except queue.Empty:
+                            continue
+                        if item is None:
+                            break
+                        if stdin:
+                            stdin.write(item)
+                            stdin.flush()
+                except Exception:
+                    pass
+                finally:
+                    if ff.stdin:
+                        try:
+                            ff.stdin.close()
+                        except Exception:
+                            pass
+
+            threading.Thread(target=_feed, daemon=True).start()
+
+            if not self._watcher_running:
+                self._watcher_running = True
+
+                def _watch() -> None:
+                    while True:
+                        time.sleep(2.5)
+                        with self.lock:
+                            if not self.mtx_proc and not self.ff_proc:
+                                self._watcher_running = False
+                                return
+                            idle_hit = time.monotonic() - self.last_hit
+                            idle_udp = (time.monotonic() - self.relay.last_activity) if self.relay else idle_hit
+                            if self.hub.stop_event.is_set() or (idle_hit > 25.0 and idle_udp > 25.0):
+                                self._stop_locked()
+                                self._watcher_running = False
+                                return
+
+                threading.Thread(target=_watch, daemon=True).start()
+            return True
+
+    def proxy_whep(self, offer_sdp: bytes, host_ips: List[str]) -> Tuple[int, bytes, str]:
+        if not self.ensure_running(host_ips):
+            return 503, b"WebRTC unavailable", ""
+        status = 502
+        body = b""
+        loc = ""
+        for _ in range(10):
+            with self.lock:
+                self.last_hit = time.monotonic()
+                wp = self.whep_port
+                mp = self.mtx_udp_port
+                ep = self.ext_udp_port
+            try:
+                hc = http.client.HTTPConnection("127.0.0.1", wp, timeout=3.0)
+                hc.request("POST", "/resonix/whep", body=offer_sdp, headers={"Content-Type": "application/sdp"})
+                resp = hc.getresponse()
+                status = resp.status
+                body = resp.read()
+                loc = resp.getheader("Location", "") or ""
+                hc.close()
+            except Exception:
+                status = 502
+                body = b"WHEP proxy error"
+            if status in (200, 201):
+                txt = body.decode("utf-8", errors="ignore")
+                # Rewrite MediaMTX loopback UDP candidate port to Python's firewall-allowed relay port
+                txt = re.sub(
+                    rf"(a=candidate:\S+\s+\d+\s+udp\s+\d+\s+\S+\s+){mp}\b",
+                    rf"\g<1>{ep}",
+                    txt,
+                    flags=re.I,
+                )
+                # Force full stereo 510 kbps Opus decoding hints on Safari & Chrome
+                if "maxaveragebitrate=" not in txt:
+                    txt = re.sub(
+                        r"(a=fmtp:\d+\s+[^\r\n]*minptime=\d+[^\r\n]*)",
+                        lambda m: m.group(1) if "stereo=" in m.group(1) else (m.group(1) + ";stereo=1;sprop-stereo=1;maxaveragebitrate=510000;cbr=1"),
+                        txt,
+                        flags=re.I,
+                    )
+                    if "maxaveragebitrate=" not in txt:
+                        txt = re.sub(
+                            r"(a=fmtp:\d+\s+[^\r\n]+)",
+                            r"\1;stereo=1;sprop-stereo=1;maxaveragebitrate=510000;cbr=1",
+                            txt,
+                            count=1,
+                            flags=re.I,
+                        )
+                return status, txt.encode("utf-8"), loc
+            if status == 404:
+                time.sleep(0.25)
+                continue
+            break
+        return status, body, loc
+
+    def _stop_locked(self) -> None:
+        self._stop_ev.set()
+        if self.sub_q is not None:
+            self.hub.remove_pcm_sub(self.sub_q)
+            self.sub_q = None
+        for p in (self.ff_proc, self.mtx_proc):
+            if p and p.poll() is None:
+                try:
+                    p.terminate()
+                    p.wait(timeout=1.5)
+                except Exception:
+                    try:
+                        p.kill()
+                        p.wait(timeout=1.0)
+                    except Exception:
+                        pass
+        self.ff_proc = None
+        self.mtx_proc = None
+        if self.relay:
+            self.relay.stop()
+            self.relay = None
+        if self.tmp_dir:
+            shutil.rmtree(self.tmp_dir, ignore_errors=True)
+            self.tmp_dir = ""
+
+    def stop(self) -> None:
+        with self.lock:
+            self._stop_locked()
+
+
+class VbanUdpSender:
+    """Built-in pure-Python VBAN UDP sender (port 6980, 128f/pkt zero-fragmentation MTU)."""
+
+    def __init__(self, hub: "AudioBroadcaster") -> None:
+        self.hub = hub
+        self.lock = threading.Lock()
+        self.active = False
+        self.target = ""
+        self.port = 6980
+        self.stream_name = "Resonix"
+        self.bits = 24
+        self._stop_ev = threading.Event()
+        self._sock: Optional[socket.socket] = None
+        self._sub_q: Optional[queue.Queue] = None
+
+    def start(self, target_ip: str, port: int = 6980, stream_name: str = "Resonix", bits: int = 24) -> bool:
+        ip = (target_ip or "").strip()
+        if not ip:
+            return False
+        self.stop()
+        with self.lock:
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 262144)
+                # Quick address validation
+                addr = socket.gethostbyname(ip)
+            except OSError:
+                return False
+            self.target = addr
+            self.port = int(port)
+            self.stream_name = (stream_name or "Resonix")[:16]
+            self.bits = 16 if bits == 16 else 24
+            self._sock = sock
+            self._stop_ev.clear()
+            sub_q = self.hub.add_pcm_sub()
+            self._sub_q = sub_q
+            self.active = True
+
+            def _loop() -> None:
+                pkt_frames = 128  # 796B @ 24-bit, 540B @ 16-bit -> zero IP fragmentation!
+                pkt_bytes_f32 = pkt_frames * 2 * 4
+                name16 = self.stream_name.encode("ascii", errors="ignore").ljust(16, b"\x00")[:16]
+                fmt_byte = 1 if self.bits == 16 else 2  # VBAN_DATATYPE_INT16 / INT24
+                frame_cnt = 0
+                rem = bytearray()
+                while not self._stop_ev.is_set() and not self.hub.stop_event.is_set():
+                    try:
+                        chunk = sub_q.get(timeout=0.4)
+                    except queue.Empty:
+                        continue
+                    if chunk is None:
+                        break
+                    sr = int(self.hub.sample_rate or 48000)
+                    sr_idx = _VBAN_SR_TABLE.index(sr) if sr in _VBAN_SR_TABLE else 3
+                    rem.extend(chunk)
+                    while len(rem) >= pkt_bytes_f32 and not self._stop_ev.is_set():
+                        raw = bytes(rem[:pkt_bytes_f32])
+                        del rem[:pkt_bytes_f32]
+                        if _np is not None:
+                            arr = _np.frombuffer(raw, dtype="<f4")
+                            if self.bits == 16:
+                                pcm = (_np.clip(arr, -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
+                            else:
+                                i32 = (_np.clip(arr, -1.0, 1.0) * 8388607.0).astype("<i4")
+                                pcm = i32.view("<u1").reshape(-1, 4)[:, :3].tobytes()
+                        else:
+                            vals = struct.unpack("<" + "f" * (len(raw) // 4), raw)
+                            if self.bits == 16:
+                                pcm = struct.pack("<" + "h" * len(vals), *(int(max(-1.0, min(1.0, v)) * 32767.0) for v in vals))
+                            else:
+                                b = bytearray()
+                                for v in vals:
+                                    iv = int(max(-1.0, min(1.0, v)) * 8388607.0)
+                                    b.extend(struct.pack("<i", iv)[:3])
+                                pcm = bytes(b)
+                        hdr = struct.pack("<4sBBBB16sI", b"VBAN", sr_idx & 0x1F, pkt_frames - 1, 1, fmt_byte, name16, frame_cnt & 0xFFFFFFFF)
+                        try:
+                            sock.sendto(hdr + pcm, (addr, self.port))
+                        except OSError:
+                            return
+                        frame_cnt = (frame_cnt + 1) & 0xFFFFFFFF
+
+            threading.Thread(target=_loop, daemon=True).start()
+            return True
+
+    def stop(self) -> None:
+        with self.lock:
+            self._stop_ev.set()
+            self.active = False
+            if self._sub_q is not None:
+                self.hub.remove_pcm_sub(self._sub_q)
+                self._sub_q = None
+            if self._sock is not None:
+                try:
+                    self._sock.close()
+                except OSError:
+                    pass
+                self._sock = None
+
+    def status(self) -> Dict[str, object]:
+        with self.lock:
+            return {
+                "active": self.active,
+                "target": self.target,
+                "port": self.port,
+                "stream": self.stream_name,
+                "bits": self.bits,
+            }
 
 
 def build_streaming_wav_header(sample_rate: int, channels: int, bits: int) -> bytes:
@@ -3727,9 +4361,9 @@ class ClientState:
     def set_tune(self, buffer_ms: Optional[int], quality: Optional[str], engine: Optional[str] = None) -> None:
         if isinstance(engine, str):
             eng = engine.lower()
-            if eng in ("native", "sync"):
+            if eng in ("webrtc", "native", "sync"):
                 self.engine = eng
-                self.ws_audio = (eng != "native")
+                self.ws_audio = (eng == "sync")
         if isinstance(quality, str):
             q = _LEGACY_QUALITY.get(quality.lower(), quality.lower())
             if q in ("low", "std", "cd", "hires"):
@@ -3812,6 +4446,9 @@ class AudioBroadcaster:
         self._ws_coalesce_n = 0
         self.surround_dsp = SurroundProcessor(48000)
         self.hls_alac: Optional[HlsAlacProducer] = HlsAlacProducer(self) if FFMPEG_EXE else None
+        self.webrtc: Optional[WebRtcHub] = WebRtcHub(self) if WEBRTC_READY else None
+        self.vban: VbanUdpSender = VbanUdpSender(self)
+        self.host_ips: List[str] = []
         self._on_status = None
 
     def add_pcm_sub(self) -> queue.Queue:
@@ -4122,6 +4759,9 @@ class AudioBroadcaster:
 
     def stop(self) -> None:
         self.stop_event.set()
+        self.vban.stop()
+        if self.webrtc:
+            self.webrtc.stop()
         if self.hls_alac:
             self.hls_alac.stop()
         with self.lock:
@@ -4375,6 +5015,8 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                 "ok": True,
                 "version": BUILD_TAG,
                 "ffmpeg": bool(FFMPEG_EXE),
+                "webrtc": bool(WEBRTC_READY),
+                "vban": hub.vban.status(),
                 "device": hub.device_name,
                 "sampleRate": hub.sample_rate,
                 "channels": hub.capture_channels,
@@ -4385,6 +5027,44 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
                 b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n"
                 + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
                 + (b"" if method == "HEAD" else body)
+            )
+            return
+
+        if path == "/webrtc/whep":
+            if method == "OPTIONS":
+                conn.sendall(
+                    b"HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\n"
+                    b"Access-Control-Allow-Methods: POST, DELETE, OPTIONS\r\n"
+                    b"Access-Control-Allow-Headers: Content-Type\r\nConnection: close\r\n\r\n"
+                )
+                return
+            if method == "DELETE":
+                conn.sendall(b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
+            if method != "POST":
+                conn.sendall(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
+            if not hub.webrtc:
+                conn.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                return
+            clen = int(headers.get("content-length", "0") or "0")
+            body_part = raw.split(b"\r\n\r\n", 1)[1]
+            while len(body_part) < clen and len(body_part) < 65536:
+                more = conn.recv(4096)
+                if not more:
+                    break
+                body_part += more
+            offer_sdp = body_part[:clen] if clen > 0 else body_part
+            st_code, ans_sdp, loc = hub.webrtc.proxy_whep(offer_sdp, hub.host_ips)
+            reason = "Created" if st_code == 201 else ("OK" if st_code == 200 else "Error")
+            extra_loc = f"Location: /webrtc/whep\r\n" if loc else ""
+            ctype = "application/sdp" if st_code in (200, 201) else "text/plain"
+            conn.sendall(
+                (
+                    f"HTTP/1.1 {st_code} {reason}\r\nContent-Type: {ctype}\r\n"
+                    "Cache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\n"
+                    f"{extra_loc}Content-Length: {len(ans_sdp)}\r\nConnection: close\r\n\r\n"
+                ).encode("ascii") + ans_sdp
             )
             return
 
@@ -4605,7 +5285,12 @@ def handle_client(conn: socket.socket, hub: AudioBroadcaster) -> None:
             return
 
         if path == "/" or path == "/index.html":
-            body = PLAYER_HTML.replace("__HAS_FFMPEG__", "true" if FFMPEG_EXE else "false").encode("utf-8")
+            body = (
+                PLAYER_HTML
+                .replace("__HAS_FFMPEG__", "true" if FFMPEG_EXE else "false")
+                .replace("__HAS_WEBRTC__", "true" if WEBRTC_READY else "false")
+                .encode("utf-8")
+            )
             conn.sendall(
                 b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"
                 + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode("ascii")
@@ -4659,6 +5344,7 @@ class CastService:
         primary_ip, _ = self.ips[0]
         self.url = f"http://{primary_ip}:{self.port}"
         self.hub = AudioBroadcaster(self.capture_exe)
+        self.hub.host_ips = [ip for ip, _ in self.ips]
         threading.Thread(target=self.hub.run_capture_loop, daemon=True).start()
         for _ in range(24):
             if self.hub.ready:
@@ -4739,6 +5425,7 @@ def main() -> int:
     url = f"http://{primary_ip}:{port}"
 
     hub = AudioBroadcaster(args.capture)
+    hub.host_ips = [ip for ip, _ in ips]
     threading.Thread(target=hub.run_capture_loop, daemon=True).start()
     for _ in range(20):
         if hub.ready:

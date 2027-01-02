@@ -209,6 +209,51 @@ def check_voicemeeter_a1() -> Optional[str]:
         return None
 
 
+def find_sonobus() -> Optional[str]:
+    import shutil
+    hit = shutil.which("SonoBus.exe") or shutil.which("sonobus")
+    if hit:
+        return hit
+    cands = [
+        os.path.join(os.environ.get("ProgramFiles", ""), "SonoBus", "SonoBus.exe"),
+        os.path.join(os.environ.get("ProgramFiles(x86)", ""), "SonoBus", "SonoBus.exe"),
+        os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "SonoBus", "SonoBus.exe"),
+    ]
+    for p in cands:
+        if p and os.path.isfile(p):
+            return p
+    return None
+
+
+def configure_voicemeeter_vban(target_ip: str, stream_name: str = "Resonix", port: int = 6980) -> bool:
+    """Enable VBAN OutStream 0 in running Voicemeeter Potato via VoicemeeterRemote64.dll."""
+    if not os.path.isfile(VM_DLL) or not is_voicemeeter_running():
+        return False
+    try:
+        vm = ctypes.WinDLL(VM_DLL)
+        vm.VBVMR_Login.restype = ctypes.c_long
+        rc = vm.VBVMR_Login()
+        if rc not in (0, 1):
+            return False
+        try:
+            script = (
+                "vban.Enable=1;\n"
+                f'vban.outstream[0].name="{stream_name}";\n'
+                f'vban.outstream[0].ip="{target_ip}";\n'
+                f"vban.outstream[0].port={port};\n"
+                "vban.outstream[0].sr=48000;\n"
+                "vban.outstream[0].ch=2;\n"
+                "vban.outstream[0].format=1;\n"
+                "vban.outstream[0].on=1;\n"
+            )
+            vm.VBVMR_SetParameters(script.encode("ascii", errors="ignore"))
+            return True
+        finally:
+            vm.VBVMR_Logout()
+    except Exception:
+        return False
+
+
 class ResonixApp:
     def __init__(self) -> None:
         self.adb = find_winget_tool("adb.exe")
@@ -219,16 +264,18 @@ class ResonixApp:
 
     def print_menu(self) -> None:
         print()
-        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v3.0 · audio bridge · interactive CLI{C_RST}")
+        print(f"  {C_CYAN}RESONIX{C_RST} {C_DIM}v4.0 · all-in-one audio suite · interactive CLI{C_RST}")
         print()
         print(f"  {C_CYAN}[1]{C_RST} {C_WHITE}Bluetooth         {C_DIM}HP ke laptop (native){C_RST}")
         print(f"  {C_CYAN}[2]{C_RST} {C_WHITE}Hotspot / Wi-Fi   {C_DIM}HP ke laptop (speaker HP tetap nyala; '2 mute' utk senyap){C_RST}")
         print(f"  {C_CYAN}[3]{C_RST} {C_WHITE}Pair nirkabel     {C_DIM}kode 6 digit tanpa kabel{C_RST}")
-        print(f"  {C_GREEN}[4]{C_RST} {C_WHITE}Laptop -> HP (QR) {C_DIM}HP jadi speaker laptop (jalan di background){C_RST}")
+        print(f"  {C_GREEN}[4]{C_RST} {C_WHITE}Laptop -> HP (QR) {C_DIM}WebRTC UDP + Native Lossless + Sync 3D{C_RST}")
         print(f"  {C_MAGENTA}[5]{C_RST} {C_WHITE}Multi-output      {C_DIM}Voicemeeter Potato (TWS + kabel){C_RST}")
         print(f"  {C_DCYAN}[6]{C_RST} {C_GRAY}Rapikan sound     {C_DIM}sisakan 1 jalur utama VAIO (out6/in6){C_RST}")
         print(f"  {C_DCYAN}[7]{C_RST} {C_GRAY}Pulihkan sound    {C_DIM}aktifkan lagi semua jalur VAIO{C_RST}")
-        print(f"  {C_DIM}    status · qr · stop [2|4|all] · menu · 0 keluar{C_RST}")
+        print(f"  {C_GREEN}[8]{C_RST} {C_WHITE}VBAN UDP (6980)   {C_DIM}PCM 24/16-bit tanpa kompresi ke VBAN Receptor{C_RST}")
+        print(f"  {C_GREEN}[9]{C_RST} {C_WHITE}SonoBus UDP       {C_DIM}P2P Lossless ultra-rendah latensi (on-demand){C_RST}")
+        print(f"  {C_DIM}    status · qr · vban <IP> [24|16] · stop [2|4|8|all] · menu · 0 keluar{C_RST}")
         print()
 
     def _scrcpy_running(self) -> bool:
@@ -415,7 +462,7 @@ class ResonixApp:
         port = st["port"]
         qr = cast_server.encode_qr(url)
         print()
-        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v3.0 · laptop -> hp (dual-engine native + sync){C_RST}")
+        print(f"  {C_GREEN}RESONIX CAST{C_RST} {C_DIM}v4.0 · laptop -> hp (WebRTC UDP + Native + Sync){C_RST}")
         print()
         print(cast_server.render_qr_terminal(qr))
         print()
@@ -428,9 +475,12 @@ class ResonixApp:
         ch_lbl = "4ch Quad native" if ch >= 4 else "2ch -> Matrix 4ch"
         rate_khz = rate_hz / 1000.0
         print(f"  {C_DIM}Sumber     {C_RST}{st['device']} ({rate_khz:.1f} kHz · 32-bit float · {ch_lbl})")
+        if cast_server.WEBRTC_READY:
+            print(f"  {C_DIM}WebRTC     {C_RST}{C_GREEN}Aktif{C_RST} (UDP Opus 510 kbps · 30-70ms · MediaMTX)")
         if cast_server.FFMPEG_EXE:
             print(f"  {C_DIM}Stream     {C_RST}FLAC 24-bit {url}/stream.flac · ALAC iOS {url}/hls/alac/live.m3u8 · AAC {url}/stream.aac")
         print(f"  {C_DIM}Direct WAV {C_RST}{url}/stream.wav (32-bit float) · {url}/stream64.wav (64-bit float)")
+        print(f"  {C_DIM}Tip 96 kHz {C_RST}Naikkan di mmsys.cpl / Voicemeeter VAIO -> Resonix ikut otomatis")
         if rate_hz <= 48000:
             print(f"  {C_DIM}Info       Surround 3D terbuka otomatis mulai 2 device scan QR (2/3/4+ HP){C_RST}")
         print(f"  {C_DIM}Pendengar  {C_RST}{st['listeners']}  {C_DIM}·  mode {st.get('mode', 'stereo')}  ·  'qr' / 'status' / 'stop 4'{C_RST}")
@@ -491,6 +541,57 @@ class ResonixApp:
             args.append("-Restore")
         subprocess.run(args)
 
+    def cmd_vban(self, args_str: str = "") -> None:
+        parts = args_str.strip().split()
+        target_ip = parts[0] if parts else ""
+        bits = 16 if (len(parts) > 1 and parts[1] == "16") else 24
+        if not target_ip:
+            default_ip = ""
+            if os.path.isfile(LAST_IP_FILE):
+                try:
+                    default_ip = open(LAST_IP_FILE, "r", encoding="utf-8").read().strip()
+                except Exception:
+                    pass
+            prompt = f"  IP HP tujuan VBAN [{default_ip}] > " if default_ip else "  IP HP tujuan VBAN > "
+            try:
+                target_ip = input(prompt).strip() or default_ip
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return
+        if not target_ip:
+            print(f"  {C_DIM}Dibatalkan.{C_RST}")
+            return
+        save_last_ip(target_ip)
+        if not self.cast_svc.is_running():
+            if not ensure_capture_exe():
+                return
+            try:
+                self.cast_svc.start()
+            except Exception as exc:
+                print(f"  {C_RED}[8] Gagal menyalakan capture audio:{C_RST} {exc}")
+                return
+        hub = self.cast_svc.hub
+        if not hub:
+            return
+        if hub.vban.start(target_ip, port=6980, stream_name="Resonix", bits=bits):
+            print(f"  {C_GREEN}[8] VBAN UDP aktif{C_RST} -> {target_ip}:6980 · Stream 'Resonix' · {hub.sample_rate/1000:.1f} kHz · {bits}-bit PCM (128f/pkt)")
+            print(f"  {C_DIM}    Di HP (VBAN Receptor): pastikan Stream='Resonix', Port=6980, SR={hub.sample_rate}{C_RST}")
+            if configure_voicemeeter_vban(target_ip, "Resonix", 6980):
+                print(f"  {C_DIM}    Voicemeeter Potato VBAN OutStream[0] juga ikut disinkronkan.{C_RST}")
+        else:
+            print(f"  {C_RED}[8] Gagal memulai VBAN ke {target_ip}.{C_RST}")
+
+    def cmd_sonobus(self) -> None:
+        exe = find_sonobus()
+        if not exe:
+            print(f"  {C_YELLOW}[9] SonoBus belum terpasang di laptop.{C_RST}")
+            print(f"  {C_DIM}    Installer memerlukan izin Administrator Windows (UAC).{C_RST}")
+            print(f"  {C_DIM}    Jalankan di PowerShell Admin:{C_RST} winget install --id Sonosaurus.SonoBus")
+            return
+        subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print(f"  {C_GREEN}[9] Membuka SonoBus...{C_RST}")
+        print(f"  {C_DIM}    Tip: pilih mode LAN / Private Group -> Send Quality: PCM 24-bit (lossless, ~15-40ms){C_RST}")
+
     def cmd_status(self) -> None:
         print()
         if self._scrcpy_running():
@@ -500,18 +601,27 @@ class ResonixApp:
             print(f"  {C_DIM}[2] Mati{C_RST}")
         if self.cast_svc.is_running():
             st = self.cast_svc.stats()
-            print(f"  {C_GREEN}[4] AKTIF{C_RST}  {st['url']} · pendengar {st['listeners']} · {st['device']}")
+            wrtc = " · WebRTC OK" if cast_server.WEBRTC_READY else ""
+            print(f"  {C_GREEN}[4] AKTIF{C_RST}  {st['url']} · pendengar {st['listeners']} · {st['device']}{wrtc}")
+            vb = self.cast_svc.hub.vban.status() if self.cast_svc.hub else {"active": False}
+            if vb.get("active"):
+                print(f"  {C_GREEN}[8] AKTIF{C_RST}  VBAN -> {vb['target']}:{vb['port']} ({vb['stream']}, {vb['bits']}-bit)")
+            else:
+                print(f"  {C_DIM}[8] Mati{C_RST}")
         else:
             print(f"  {C_DIM}[4] Mati{C_RST}")
+            print(f"  {C_DIM}[8] Mati{C_RST}")
         vm_on = is_voicemeeter_running()
         print(f"  {C_GREEN}[5] AKTIF{C_RST}  Voicemeeter Potato berjalan" if vm_on else f"  {C_DIM}[5] Mati{C_RST}")
+        sb_ok = "terpasang" if find_sonobus() else "belum terpasang"
+        print(f"  {C_DIM}[9] SonoBus {sb_ok}{C_RST}")
         print()
 
     def cmd_stop(self, target: str) -> None:
         t = target.strip().lower()
         if t in ("", "all"):
             if not self._scrcpy_running() and not self.cast_svc.is_running():
-                print(f"  {C_DIM}Tidak ada proses [2]/[4] yang aktif.{C_RST}")
+                print(f"  {C_DIM}Tidak ada proses [2]/[4]/[8] yang aktif.{C_RST}")
                 return
             self._stop_scrcpy()
             self._stop_cast()
@@ -525,8 +635,14 @@ class ResonixApp:
                 self._stop_cast()
             else:
                 print(f"  {C_DIM}[4] sudah mati.{C_RST}")
+        elif t in ("8", "vban"):
+            if self.cast_svc.hub and self.cast_svc.hub.vban.active:
+                self.cast_svc.hub.vban.stop()
+                print(f"  {C_YELLOW}[8] VBAN dihentikan.{C_RST}")
+            else:
+                print(f"  {C_DIM}[8] VBAN sudah mati.{C_RST}")
         else:
-            print(f"  {C_DIM}Pakai: stop, stop 2, stop 4, atau stop all{C_RST}")
+            print(f"  {C_DIM}Pakai: stop, stop 2, stop 4, stop 8, atau stop all{C_RST}")
 
     def shutdown(self) -> None:
         self._stop_scrcpy(quiet=True)
@@ -566,6 +682,12 @@ class ResonixApp:
                     self.cmd_cleanup(restore=False)
                 elif cmd == "7":
                     self.cmd_cleanup(restore=True)
+                elif cmd == "8":
+                    self.cmd_vban("")
+                elif cmd.startswith("vban "):
+                    self.cmd_vban(cmd[5:])
+                elif cmd in ("9", "sonobus"):
+                    self.cmd_sonobus()
                 elif cmd == "status":
                     self.cmd_status()
                 elif cmd == "stop" or cmd.startswith("stop "):
